@@ -358,6 +358,8 @@ body {
 }
 .icon-btn:hover { background: var(--bg); color: var(--brand); }
 .icon-btn:active { transform: scale(0.96); }
+.icon-btn.spinning .ico { animation: spin 0.75s linear infinite; }
+@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 
 /* Demo Banner */
 .demo-banner {

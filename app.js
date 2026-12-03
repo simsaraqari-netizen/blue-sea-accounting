@@ -247,7 +247,7 @@
   /* ===================== تحميل البيانات والعرض ===================== */
   async function syncData(silent = false) {
     const syncBtn = $('#btn-sync');
-    if (syncBtn) syncBtn.style.opacity = '0.45';
+    if (syncBtn) syncBtn.classList.add('spinning');
     try {
       const res = await apiCall('getAll');
       state.role = res.role;
@@ -264,11 +264,11 @@
       applyPermissionsUI();
       populateSelects();
       renderAllViews();
-      if (!silent) showToast(isLiveMode() ? 'تمت المزامنة مع Google Sheet بنجاح' : 'تم تحديث بيانات المعاينة', 'success');
+      if (!silent) showToast(isLiveMode() ? 'تمت المزامنة مع Google Sheet بنجاح' : 'تم تحديث البيانات بنجاح', 'success');
     } catch (err) {
       showToast(err.message || 'تعذر جلب البيانات', 'error');
     } finally {
-      if (syncBtn) syncBtn.style.opacity = '1';
+      if (syncBtn) syncBtn.classList.remove('spinning');
     }
   }
 
@@ -1050,8 +1050,24 @@
       }
     });
 
-    // مزامنة وخروج
+    // مزامنة وخروج ومسح الكاش
     $('#btn-sync').addEventListener('click', () => syncData(false));
+    $$('[data-clear-cache]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        showToast('جارٍ مسح الكاش وتسريع التطبيق...');
+        try {
+          if ('caches' in window) {
+            const keys = await caches.keys();
+            await Promise.all(keys.map((k) => caches.delete(k)));
+          }
+          if ('serviceWorker' in navigator) {
+            const regs = await navigator.serviceWorker.getRegistrations();
+            await Promise.all(regs.map((r) => r.unregister()));
+          }
+        } catch {}
+        window.location.reload();
+      });
+    });
     $('#btn-logout').addEventListener('click', () => {
       sessionStorage.removeItem(STORAGE_KEYS.SESSION_AUTH);
       state.phone = '';
