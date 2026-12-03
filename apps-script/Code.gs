@@ -533,23 +533,127 @@ function ensureRowFormulas(sheet, row, overwriteE) {
 }
 
 /**
- * ختم زمني تلقائي عند الإدخال المباشر داخل Google Sheets (لا يتعارض مع التطبيق)
+ * كود onEdit الأصلي الخاص بالشيت (محفوظ بالكامل بدون تغيير)
+ * - تحويل الأرقام العربية إلى إنجليزية تلقائياً
+ * - الختم الزمني التلقائي في العمود A وإزالته عند تفريغ الصف
+ * - التوزيع الذكي للعمولات والمصروفات وعكس إشارة السلف
  */
 function onEdit(e) {
-  try {
-    if (!e || !e.range) return;
-    const sheet = e.range.getSheet();
-    if (sheet.getName() !== CONFIG.MAIN_SHEET) return;
-    const row = e.range.getRow();
-    const col = e.range.getColumn();
-    if (row >= CONFIG.DATA_START_ROW && col >= 2 && col <= 7) {
-      const dateCell = sheet.getRange(row, 1);
-      if (!String(dateCell.getDisplayValue()).trim()) {
-        dateCell.setValue(formatDateNow());
+  var sheet = e.source.getActiveSheet();
+  var range = e.range;
+  var value = e.value;
+  var row = range.getRow();
+  var col = range.getColumn();
+
+  if (row < 3) return;
+
+  // 1. تحويل الأرقام العربية إلى إنجليزية تلقائياً عند الكتابة
+  if (value && typeof value === 'string') {
+    var arabicNumbers = [/٠/g, /١/g, /٢/g, /٣/g, /٤/g, /٥/g, /٦/g, /٧/g, /٨/g, /٩/g];
+    var convertedValue = value;
+    for (var i = 0; i < 10; i++) {
+      convertedValue = convertedValue.replace(arabicNumbers[i], i);
+    }
+    if (convertedValue !== value) {
+      if (!isNaN(convertedValue)) {
+        range.setValue(Number(convertedValue));
+        value = convertedValue;
+      } else {
+        range.setValue(convertedValue);
+        value = convertedValue;
       }
     }
-  } catch (err) {
-    // تجاهل أي خطأ صامت في onEdit
+  }
+
+  // 2. إدارة التاريخ والوقت تلقائياً (إضافة أو حذف)
+  if (col > 1) {
+    var timestampCell = sheet.getRange(row, 1);
+    var lastColumn = sheet.getLastColumn();
+    var isRowEmpty = true;
+
+    if (lastColumn > 1) {
+      var rowValues = sheet.getRange(row, 2, 1, lastColumn - 1).getValues()[0];
+      for (var j = 0; j < rowValues.length; j++) {
+        if (rowValues[j] !== '') {
+          isRowEmpty = false;
+          break;
+        }
+      }
+    }
+
+    if (isRowEmpty) {
+      timestampCell.clearContent();
+    } else if (timestampCell.getValue() === '') {
+      var today = new Date();
+      var dd = String(today.getDate()).padStart(2, '0');
+      var mm = String(today.getMonth() + 1).padStart(2, '0');
+      var yyyy = today.getFullYear();
+      var hh = String(today.getHours()).padStart(2, '0');
+      var min = String(today.getMinutes()).padStart(2, '0');
+      var formattedDate = dd + '-' + mm + '-' + yyyy + ' ' + hh + ':' + min;
+
+      timestampCell.setNumberFormat('@');
+      timestampCell.setValue(formattedDate);
+    }
+  }
+
+  // 3. التوزيع الذكي للعمولات والمصروفات (خاص بشيت "التقرير النهائي")
+  if (sheet.getName() === 'Copy of Copy of Copy of التقرير النهائي') {
+    if (col === 3 || col === 4 || col === 8) {
+      var commCell = sheet.getRange(row, 3);
+      var expCell = sheet.getRange(row, 8);
+      var empCell = sheet.getRange(row, 4);
+      var distCell = sheet.getRange(row, 5);
+
+      var comm = parseFloat(commCell.getValue()) || 0;
+      var exp = parseFloat(expCell.getValue()) || 0;
+      var emps = empCell.getValue().toString();
+
+      if ((comm === 0 && exp === 0) || !emps) {
+        distCell.clearContent();
+        return;
+      }
+
+      var empList = emps.split(',').map(function(item) { return item.trim(); }).filter(function(item) { return item.length > 0; });
+      var count = empList.length;
+
+      if (count === 0) {
+        distCell.clearContent();
+        return;
+      }
+
+      var resultText = [];
+
+      if (comm > 0) {
+        var splitComm = (comm / count).toFixed(2);
+        var percentComm = (100 / count).toFixed(0);
+        for (var k = 0; k < count; k++) {
+          resultText.push('🟢 ' + empList[k] + ': +' + splitComm + ' دينار (' + percentComm + '%)');
+        }
+      }
+
+      if (exp > 0) {
+        var splitExp = (exp / count).toFixed(2);
+        var percentExp = (100 / count).toFixed(0);
+        for (var m = 0; m < count; m++) {
+          resultText.push('🔴 ' + empList[m] + ': -' + splitExp + ' دينار (' + percentExp + '%)');
+        }
+      }
+
+      distCell.setValue(resultText.join('\n'));
+    }
+  }
+
+  // 4. عكس إشارة السلف وتسديد المستحقات في المسحوبات
+  if (sheet.getName() === 'التقرير') {
+    if (col === 5 || col === 9) {
+      var targetCell = sheet.getRange(row, 6);
+      if (value && !isNaN(value)) {
+        targetCell.setValue(-Number(value));
+      } else if (value === '' || value === undefined) {
+        targetCell.clearContent();
+      }
+    }
   }
 }
 
