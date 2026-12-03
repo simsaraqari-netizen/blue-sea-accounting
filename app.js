@@ -43,7 +43,7 @@
     return String(str || '')
       .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
       .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776))
-      .replace(/[\s\-()]/g, '')
+      .replace(/[\s\-()+\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, '')
       .trim();
   }
 
