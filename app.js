@@ -270,12 +270,21 @@
 
   function applyPermissionsUI() {
     $('#header-title').textContent = state.spreadsheetTitle;
-    const dot = $('#sync-dot');
-    dot.className = 'sync-dot ' + (isLiveMode() ? '' : 'demo');
-    $('#header-role-status').textContent = `${state.roleLabel} • ${isLiveMode() ? 'متزامن' : 'معاينة'} ${state.syncedAt ? '(' + state.syncedAt.slice(11) + ')' : ''}`;
+    const sidebarTitle = $('#sidebar-title');
+    if (sidebarTitle) sidebarTitle.textContent = state.spreadsheetTitle;
+
+    const statusText = `${state.roleLabel} • ${isLiveMode() ? 'متزامن' : 'معاينة'} ${state.syncedAt ? '(' + state.syncedAt.slice(11) + ')' : ''}`;
+    const dotCls = 'sync-dot ' + (isLiveMode() ? '' : 'demo');
+    $('#sync-dot').className = dotCls;
+    $('#header-role-status').textContent = statusText;
+    const sDot = $('#sidebar-sync-dot');
+    const sStatus = $('#sidebar-role-status');
+    if (sDot) sDot.className = dotCls;
+    if (sStatus) sStatus.textContent = state.roleLabel;
+
     $('#demo-banner').hidden = isLiveMode();
 
-    $$('.nav-item[data-requires]').forEach((btn) => {
+    $$('.side-link[data-requires]').forEach((btn) => {
       const req = btn.getAttribute('data-requires');
       btn.hidden = !state.permissions[req];
     });
@@ -848,10 +857,23 @@
   }
 
   /* ===================== التنقل والأحداث ===================== */
+  function openDrawer() {
+    $('#app-sidebar').classList.add('open');
+    $('#drawer-backdrop').hidden = false;
+    $('#btn-open-drawer').setAttribute('aria-expanded', 'true');
+  }
+
+  function closeDrawer() {
+    $('#app-sidebar').classList.remove('open');
+    $('#drawer-backdrop').hidden = true;
+    $('#btn-open-drawer').setAttribute('aria-expanded', 'false');
+  }
+
   function switchView(viewName) {
     state.activeView = viewName;
     $$('.view-section').forEach((sec) => { sec.hidden = sec.id !== `view-${viewName}`; });
-    $$('.nav-item').forEach((btn) => { btn.classList.toggle('active', btn.dataset.view === viewName); });
+    $$('.side-link[data-view]').forEach((btn) => { btn.classList.toggle('active', btn.dataset.view === viewName); });
+    closeDrawer();
     if (viewName === 'reports' && state.permissions.canViewReports) {
       renderReports();
     }
@@ -1032,10 +1054,21 @@
       $('#login-screen').hidden = false;
     });
 
-    // التنقل السفلي والأزرار السريعة
-    $$('.nav-item').forEach((btn) => {
+    // القائمة الجانبية (Drawer) على الهاتف
+    $('#btn-open-drawer').addEventListener('click', openDrawer);
+    $('#btn-close-drawer').addEventListener('click', closeDrawer);
+    $('#drawer-backdrop').addEventListener('click', closeDrawer);
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && $('#app-sidebar').classList.contains('open')) closeDrawer();
+    });
+
+    // التنقل الجانبي والأزرار السريعة
+    $$('.side-link[data-view]').forEach((btn) => {
       btn.addEventListener('click', () => switchView(btn.dataset.view));
     });
+    $('#sidebar-add-btn').addEventListener('click', () => { closeDrawer(); openTxDialog(); });
+    $('#sidebar-settings-btn').addEventListener('click', () => { closeDrawer(); openSettings(); });
+    $('#sidebar-logout-btn').addEventListener('click', () => { closeDrawer(); $('#btn-logout').click(); });
     $('#btn-view-all-tx').addEventListener('click', () => switchView('ledger'));
     $('#fab-add').addEventListener('click', () => openTxDialog());
 
