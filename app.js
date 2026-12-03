@@ -896,6 +896,26 @@
   function bindEvents() {
     setupDialogLightDismissFallback();
 
+    // توحيد الأرقام تلقائياً في كامل التطبيق: أي رقم عربي يُكتب يتحول فوراً لإنجليزي دون أخطاء
+    document.addEventListener('input', (e) => {
+      const el = e.target;
+      if (!el || (el.tagName !== 'INPUT' && el.tagName !== 'TEXTAREA')) return;
+      if (el.type === 'checkbox' || el.type === 'radio' || el.type === 'hidden') return;
+      const orig = el.value;
+      const converted = orig
+        .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
+        .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776))
+        .replace(/٫/g, '.');
+      if (converted !== orig) {
+        const start = el.selectionStart;
+        const end = el.selectionEnd;
+        el.value = converted;
+        if (typeof start === 'number' && typeof end === 'number') {
+          try { el.setSelectionRange(start, end); } catch {}
+        }
+      }
+    }, true);
+
     // أزرار إغلاق النوافذ
     $$('[data-close-dialog]').forEach((btn) => {
       btn.addEventListener('click', () => {
