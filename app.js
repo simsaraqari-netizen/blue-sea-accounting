@@ -23,7 +23,7 @@
     role: null,
     roleLabel: '',
     permissions: {},
-    spreadsheetTitle: 'البحر الازرق العقارية',
+    spreadsheetTitle: 'المحاسب العقاري',
     syncedAt: '',
     openingBalance: { cashbox: 0, partnerB: 0, partnerA: 0 },
     employees: [],
@@ -249,7 +249,7 @@
       state.role = res.role;
       state.roleLabel = res.roleLabel;
       state.permissions = res.permissions;
-      state.spreadsheetTitle = res.spreadsheetTitle || 'البحر الازرق العقارية';
+      state.spreadsheetTitle = 'المحاسب العقاري';
       state.syncedAt = res.syncedAt || Engine.formatNow();
       state.openingBalance = res.openingBalance || { cashbox: 0, partnerB: 0, partnerA: 0 };
       state.employees = res.employees || [];
@@ -882,6 +882,18 @@
         if (d) d.close();
       });
     });
+
+    // إظهار / إخفاء كلمة المرور
+    const togglePassBtn = $('#toggle-login-pass');
+    if (togglePassBtn) {
+      togglePassBtn.addEventListener('click', () => {
+        const input = $('#login-password');
+        const showing = input.type === 'text';
+        input.type = showing ? 'password' : 'text';
+        togglePassBtn.setAttribute('aria-pressed', String(!showing));
+        togglePassBtn.textContent = showing ? 'إظهار' : 'إخفاء';
+      });
+    }
 
     // تسجيل الدخول برقم الهاتف وكلمة المرور
     $('#login-form').addEventListener('submit', async (e) => {

@@ -1,7 +1,7 @@
 {
   "id": "/blue-sea-accounting/",
-  "name": "البحر الأزرق العقارية — المحاسب العقاري",
-  "short_name": "البحر الأزرق",
+  "name": "المحاسب العقاري",
+  "short_name": "المحاسب العقاري",
   "description": "نظام محاسبة عقارية متكامل متزامن لحظياً مع Google Sheets",
   "start_url": "./index.html",
   "scope": "./",

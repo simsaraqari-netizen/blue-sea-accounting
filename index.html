@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#FFFFFF">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <title>البحر الأزرق العقارية — المحاسب العقاري</title>
+  <title>المحاسب العقاري</title>
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" type="image/png" href="./icon-192.png">
   <link rel="apple-touch-icon" href="./icon-192.png">
@@ -21,8 +21,8 @@
   <!-- شاشة تسجيل الدخول برمز PIN -->
   <section id="login-screen" class="login-screen" aria-labelledby="login-title">
     <div class="login-card">
-      <div class="login-mark" aria-hidden="true">ب</div>
-      <h1 id="login-title">البحر الأزرق العقارية</h1>
+      <div class="login-mark" aria-hidden="true">م</div>
+      <h1 id="login-title">المحاسب العقاري</h1>
       <p>نظام المحاسبة العقارية المتزامن مع Google Sheets</p>
 
       <form id="login-form" novalidate>
@@ -43,12 +43,15 @@
           >
         </div>
         <div class="form-group" style="text-align:start;">
-          <label for="login-password">كلمة المرور</label>
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <label for="login-password">كلمة المرور</label>
+            <button type="button" id="toggle-login-pass" aria-pressed="false" style="background:none;border:none;color:var(--brand);font:inherit;font-size:0.78rem;font-weight:600;cursor:pointer;padding:2px 4px;">إظهار</button>
+          </div>
           <input
             id="login-password"
             name="password"
             type="password"
-            autocomplete="current-password"
+            autocomplete="off"
             placeholder="أدخل كلمة المرور"
             required
             minlength="4"
@@ -74,9 +77,9 @@
     <header class="app-header">
       <div class="header-inner">
         <div class="brand-wrap">
-          <div class="brand-mark" aria-hidden="true">ب</div>
+          <div class="brand-mark" aria-hidden="true">م</div>
           <div style="min-width:0;">
-            <h1 class="brand-title" id="header-title">البحر الأزرق العقارية</h1>
+            <h1 class="brand-title" id="header-title">المحاسب العقاري</h1>
             <div class="brand-sub">
               <span class="sync-dot" id="sync-dot"></span>
               <span id="header-role-status">متصل بالشيت</span>
@@ -462,7 +465,7 @@
     </div>
     <div class="dialog-body">
       <p style="margin-top:0;font-size:0.9rem;color:var(--text-secondary);">
-        يمكنك تثبيت <strong>البحر الأزرق العقارية</strong> كتطبيق مستقل على الشاشة الرئيسية:
+        يمكنك تثبيت <strong>المحاسب العقاري</strong> كتطبيق مستقل على الشاشة الرئيسية:
       </p>
       <div style="font-size:0.86rem;line-height:1.8;color:var(--text-secondary);">
         <strong>على الآيفون (Safari):</strong><br>
