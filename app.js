@@ -16,8 +16,12 @@
     catch { return {}; }
   })();
 
+  const rawSavedUrl = localStorage.getItem(STORAGE_KEYS.API_URL) || '';
+  const validSavedUrl = rawSavedUrl.startsWith('https://script.google.com/macros/s/') ? rawSavedUrl : '';
+  if (rawSavedUrl && !validSavedUrl) localStorage.removeItem(STORAGE_KEYS.API_URL);
+
   const state = {
-    apiUrl: localStorage.getItem(STORAGE_KEYS.API_URL) || '',
+    apiUrl: validSavedUrl,
     phone: savedSession.phone || '',
     password: savedSession.password || '',
     role: null,
