@@ -8,8 +8,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <title>البحر الأزرق العقارية — المحاسب العقاري</title>
   <link rel="manifest" href="./manifest.json">
-  <link rel="icon" type="image/svg+xml" href="./icon.svg">
-  <link rel="apple-touch-icon" href="./icon.svg">
+  <link rel="icon" type="image/png" href="./icon-192.png">
+  <link rel="apple-touch-icon" href="./icon-192.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
@@ -63,6 +63,9 @@
       <button type="button" class="btn btn-secondary btn-block" id="open-setup-from-login" style="margin-top:10px;">
         إعداد رابط الربط مع Google Sheet
       </button>
+      <button type="button" class="btn btn-secondary btn-block" data-install-app style="margin-top:8px;">
+        تثبيت التطبيق على الجهاز
+      </button>
     </div>
   </section>
 
@@ -81,6 +84,9 @@
           </div>
         </div>
         <div class="header-actions">
+          <button type="button" class="icon-btn" data-install-app aria-label="تثبيت التطبيق" title="تثبيت التطبيق">
+            <svg class="ico" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          </button>
           <button type="button" class="icon-btn" id="btn-sync" aria-label="تحديث ومزامنة البيانات" title="مزامنة">
             <svg class="ico" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
           </button>
@@ -443,6 +449,32 @@
         <button value="cancel" class="btn btn-secondary" autofocus>إلغاء</button>
         <button value="confirm" class="btn btn-danger">حذف الحركة</button>
       </form>
+    </div>
+  </dialog>
+
+  <!-- نافذة تعليمات التثبيت (للآيفون أو المتصفحات بدون تثبيت تلقائي) -->
+  <dialog id="install-dialog" closedby="any" aria-labelledby="install-dialog-title">
+    <div class="dialog-header">
+      <h1 id="install-dialog-title">تثبيت التطبيق على جهازك</h1>
+      <button type="button" class="dialog-close" data-close-dialog="install-dialog" aria-label="إغلاق">
+        <svg class="ico" style="width:18px;height:18px;" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="dialog-body">
+      <p style="margin-top:0;font-size:0.9rem;color:var(--text-secondary);">
+        يمكنك تثبيت <strong>البحر الأزرق العقارية</strong> كتطبيق مستقل على الشاشة الرئيسية:
+      </p>
+      <div style="font-size:0.86rem;line-height:1.8;color:var(--text-secondary);">
+        <strong>على الآيفون (Safari):</strong><br>
+        1. اضغط على زر <strong>المشاركة</strong> في أسفل الشاشة.<br>
+        2. اختر <strong>إضافة إلى الشاشة الرئيسية (Add to Home Screen)</strong>.<br><br>
+        <strong>على الأندرويد أو الكمبيوتر (Chrome / Edge):</strong><br>
+        1. اضغط على قائمة المتصفح (⋮) أو أيقونة التثبيت في شريط العنوان.<br>
+        2. اختر <strong>تثبيت التطبيق (Install App)</strong>.
+      </div>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-primary" data-close-dialog="install-dialog">فهمت</button>
+      </div>
     </div>
   </dialog>
 

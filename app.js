@@ -1161,9 +1161,47 @@
     $('#btn-wa-partner-b').addEventListener('click', () => exportPartnerStatement('B', 'wa'));
   }
 
+  /* ===================== التثبيت كتطبيق (PWA Install) ===================== */
+  let deferredInstallPrompt = null;
+
+  function setupInstallApp() {
+    const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    const buttons = $$('[data-install-app]');
+    if (isStandalone) {
+      buttons.forEach((b) => { b.hidden = true; });
+      return;
+    }
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+    });
+
+    window.addEventListener('appinstalled', () => {
+      deferredInstallPrompt = null;
+      buttons.forEach((b) => { b.hidden = true; });
+      showToast('تم تثبيت التطبيق على جهازك بنجاح', 'success');
+    });
+
+    buttons.forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        if (deferredInstallPrompt) {
+          deferredInstallPrompt.prompt();
+          const choice = await deferredInstallPrompt.userChoice;
+          if (choice.outcome === 'accepted') {
+            deferredInstallPrompt = null;
+          }
+        } else {
+          $('#install-dialog').showModal();
+        }
+      });
+    });
+  }
+
   /* ===================== التشغيل الأولي ===================== */
   async function init() {
     bindEvents();
+    setupInstallApp();
 
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       navigator.serviceWorker.register('./sw.js').catch(() => {});

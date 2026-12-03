@@ -1,4 +1,4 @@
-const CACHE_NAME = 'blue-sea-accounting-v4';
+const CACHE_NAME = 'blue-sea-accounting-v5';
 const ASSETS = [
   './',
   './index.html',
@@ -7,7 +7,9 @@ const ASSETS = [
   './demo-data.js',
   './app.js',
   './manifest.json',
-  './icon.svg'
+  './icon.svg',
+  './icon-192.png',
+  './icon-512.png'
 ];
 
 self.addEventListener('install', (event) => {
