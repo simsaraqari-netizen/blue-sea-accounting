@@ -372,20 +372,20 @@
           </div>
         </div>
         <div class="kpi-card">
-          <span class="kpi-label">صافي الأرباح الكلي</span>
-          <span class="kpi-value pos">${Engine.formatMoney(a.totalPartners.netProfit)}</span>
-          <div class="kpi-meta"><span>تحصيل: ${Engine.formatMoney(a.totalPartners.collections)}</span></div>
+          <span class="kpi-label">إجمالي الإيرادات والعمولات</span>
+          <span class="kpi-value pos">${Engine.formatMoney(a.totalPartners.collections)}</span>
+          <div class="kpi-meta"><span>إجمالي المصاريف: ${Engine.formatMoney(a.totalPartners.expenses)}</span></div>
         </div>
         <div class="kpi-card">
           <span class="kpi-label">المتبقي لأبوبسام (ب)</span>
           <span class="kpi-value ${pBClass}">${Engine.formatMoney(a.partnerB.remaining)}</span>
-          <div class="kpi-meta"><span>صافي ربح ب: ${Engine.formatMoney(a.partnerB.netProfit)}</span></div>
+          <div class="kpi-meta"><span>مسحوبات ب: ${Engine.formatMoney(a.partnerB.withdrawals)}</span></div>
         </div>
         ${state.permissions.canViewPartnerA ? `
         <div class="kpi-card">
           <span class="kpi-label">المتبقي لأبوادم (أ)</span>
           <span class="kpi-value ${pAClass}">${Engine.formatMoney(a.partnerA.remaining)}</span>
-          <div class="kpi-meta"><span>صافي ربح أ: ${Engine.formatMoney(a.partnerA.netProfit)}</span></div>
+          <div class="kpi-meta"><span>مسحوبات أ: ${Engine.formatMoney(a.partnerA.withdrawals)}</span></div>
         </div>` : ''}
         <div class="kpi-card">
           <span class="kpi-label">باقي السلف القائمة</span>
@@ -394,15 +394,14 @@
         </div>
       `;
 
-      // جدول ملخص الشركاء
+      // جدول ملخص الشركاء (بدون عمود الأرباح)
       $('#dashboard-partners-table').innerHTML = `
         <table class="data-table">
           <thead>
             <tr>
               <th>الشريك</th>
-              <th class="num">التحصيل</th>
+              <th class="num">الإيرادات والتحصيل</th>
               <th class="num">المصروفات</th>
-              <th class="num">صافي الربح</th>
               <th class="num">الإيداعات</th>
               <th class="num">المسحوبات</th>
               <th class="num">الرصيد المتبقي</th>
@@ -414,7 +413,6 @@
               <td><strong>الشريك أ (ابوادم)</strong></td>
               <td class="num">${Engine.formatMoney(a.partnerA.collections)}</td>
               <td class="num">${Engine.formatMoney(a.partnerA.expenses)}</td>
-              <td class="num">${Engine.formatMoney(a.partnerA.netProfit)}</td>
               <td class="num">${Engine.formatMoney(a.partnerA.deposits)}</td>
               <td class="num">${Engine.formatMoney(a.partnerA.withdrawals)}</td>
               <td class="num"><strong>${Engine.formatMoney(a.partnerA.remaining)}</strong></td>
@@ -423,7 +421,6 @@
               <td><strong>الشريك ب (ابوبسام)</strong></td>
               <td class="num">${Engine.formatMoney(a.partnerB.collections)}</td>
               <td class="num">${Engine.formatMoney(a.partnerB.expenses)}</td>
-              <td class="num">${Engine.formatMoney(a.partnerB.netProfit)}</td>
               <td class="num">${Engine.formatMoney(a.partnerB.deposits)}</td>
               <td class="num">${Engine.formatMoney(a.partnerB.withdrawals)}</td>
               <td class="num"><strong>${Engine.formatMoney(a.partnerB.remaining)}</strong></td>
@@ -435,7 +432,6 @@
               <td>الإجمالي</td>
               <td class="num">${Engine.formatMoney(a.totalPartners.collections)}</td>
               <td class="num">${Engine.formatMoney(a.totalPartners.expenses)}</td>
-              <td class="num">${Engine.formatMoney(a.totalPartners.netProfit)}</td>
               <td class="num">${Engine.formatMoney(a.totalPartners.deposits)}</td>
               <td class="num">${Engine.formatMoney(a.totalPartners.withdrawals)}</td>
               <td class="num">${Engine.formatMoney(a.totalPartners.remaining)}</td>
@@ -686,7 +682,7 @@
     const pA = state.analytics.partnerA;
     $('#partner-a-kpis').innerHTML = `
       <div class="kpi-card">
-        <span class="kpi-label">إجمالي التحصيل (أ)</span>
+        <span class="kpi-label">إجمالي الإيرادات والتحصيل (أ)</span>
         <span class="kpi-value pos">${Engine.formatMoney(pA.collections)}</span>
       </div>
       <div class="kpi-card">
@@ -694,13 +690,13 @@
         <span class="kpi-value neg">${Engine.formatMoney(pA.expenses)}</span>
       </div>
       <div class="kpi-card">
-        <span class="kpi-label">صافي الأرباح (أ)</span>
-        <span class="kpi-value">${Engine.formatMoney(pA.netProfit)}</span>
+        <span class="kpi-label">إجمالي المسحوبات (أ)</span>
+        <span class="kpi-value">${Engine.formatMoney(pA.withdrawals)}</span>
       </div>
       <div class="kpi-card">
         <span class="kpi-label">الرصيد المتبقي لأبوادم</span>
         <span class="kpi-value ${pA.remaining >= 0 ? 'pos' : 'neg'}">${Engine.formatMoney(pA.remaining)}</span>
-        <div class="kpi-meta"><span>مسحوبات: ${Engine.formatMoney(pA.withdrawals)}</span></div>
+        <div class="kpi-meta"><span>إيداعات: ${Engine.formatMoney(pA.deposits)}</span></div>
       </div>
     `;
 
@@ -764,18 +760,16 @@
 
     if (mode === 'pdf') {
       printStatement(title, [
-        ['إجمالي التحصيل', Engine.formatMoney(p.collections)],
+        ['الإيرادات والتحصيل', Engine.formatMoney(p.collections)],
         ['إجمالي المصروفات', Engine.formatMoney(p.expenses)],
-        ['صافي الأرباح', Engine.formatMoney(p.netProfit)],
         ['الإيداعات', Engine.formatMoney(p.deposits)],
         ['المسحوبات', Engine.formatMoney(p.withdrawals)],
         ['الرصيد المتبقي', Engine.formatMoney(p.remaining)]
       ], txs, isA ? 'نصيب ابوادم' : 'نصيب ابوبسام', (t) => isA ? t.shareA : t.shareB);
     } else {
       const msg = Engine.buildWhatsAppStatement(title, [
-        `• إجمالي التحصيل: *${Engine.formatMoney(p.collections)}*`,
+        `• الإيرادات والتحصيل: *${Engine.formatMoney(p.collections)}*`,
         `• إجمالي المصروفات: *${Engine.formatMoney(p.expenses)}*`,
-        `• صافي الأرباح: *${Engine.formatMoney(p.netProfit)}*`,
         `• الإيداعات: *${Engine.formatMoney(p.deposits)}*`,
         `• المسحوبات: *${Engine.formatMoney(p.withdrawals)}*`,
         `• الرصيد المتبقي: *${Engine.formatMoney(p.remaining)}*`
