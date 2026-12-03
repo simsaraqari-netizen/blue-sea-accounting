@@ -210,7 +210,7 @@
   /* ===================== تحميل البيانات والعرض ===================== */
   async function syncData(silent = false) {
     const syncBtn = $('#btn-sync');
-    if (syncBtn) syncBtn.textContent = '⏳';
+    if (syncBtn) syncBtn.style.opacity = '0.45';
     try {
       const res = await apiCall('getAll');
       state.role = res.role;
@@ -231,7 +231,7 @@
     } catch (err) {
       showToast(err.message || 'تعذر جلب البيانات', 'error');
     } finally {
-      if (syncBtn) syncBtn.textContent = '🔄';
+      if (syncBtn) syncBtn.style.opacity = '1';
     }
   }
 
@@ -430,10 +430,11 @@
   }
 
   function renderTxCard(tx) {
-    const col = Engine.TYPE_COLORS[tx.type] || { bg: '#F1F5F9', text: '#334155', border: '#CBD5E1' };
     const isIn = tx.drCr === 'مدين';
-    const sign = isIn ? '+' : (tx.drCr === 'دائن' ? '-' : '');
-    const amtCls = isIn ? 'inflow' : (tx.drCr === 'دائن' ? 'outflow' : '');
+    const isOut = tx.drCr === 'دائن';
+    const sign = isIn ? '+' : (isOut ? '-' : '');
+    const amtCls = isIn ? 'inflow' : (isOut ? 'outflow' : '');
+    const typeBadgeCls = isIn ? 'badge-inflow' : (isOut ? 'badge-outflow' : '');
     const pctLabel = `${Math.round(tx.partnerAPct * 100)}% أ / ${Math.round((1 - tx.partnerAPct) * 100)}% ب`;
 
     return `
@@ -442,18 +443,18 @@
           <div>
             <p class="tx-desc">${esc(tx.description || 'بدون بيان')}</p>
             <div class="tx-badges">
-              <span class="badge" style="background:${col.bg};color:${col.text};border-color:${col.border};">${esc(tx.type)}</span>
-              <span class="badge badge-neutral">الشريك: ${esc(tx.partner)} (${pctLabel})</span>
-              ${tx.employee ? `<span class="badge badge-neutral">👤 ${esc(tx.employee)}</span>` : ''}
+              <span class="badge ${typeBadgeCls}">${esc(tx.type)}</span>
+              <span class="badge">${esc(tx.partner)} (${pctLabel})</span>
+              ${tx.employee ? `<span class="badge">${esc(tx.employee)}</span>` : ''}
               ${tx.isCustomPct ? `<span class="badge badge-warn">نسبة مخصصة</span>` : ''}
-              ${tx.hasDrCrMismatch ? `<span class="badge badge-warn">⚠️ تعارض دائن/مدين</span>` : ''}
+              ${tx.hasDrCrMismatch ? `<span class="badge badge-warn">تعارض دائن/مدين</span>` : ''}
             </div>
           </div>
           <div class="tx-amount ${amtCls}">${sign}${Engine.formatMoney(tx.amount)}</div>
         </div>
         <div class="tx-footer">
           <div>
-            <span>🕒 ${esc(tx.date)}</span>
+            <span>${esc(tx.date)}</span>
             ${state.permissions.canViewReports ? ` • <span>الصندوق: <strong>${Engine.formatMoney(tx.cashbox)}</strong></span>` : ''}
             ${state.permissions.canViewPartnerA ? ` • <span>أ: ${Engine.formatMoney(tx.shareA)} | ب: ${Engine.formatMoney(tx.shareB)}</span>` : ''}
           </div>
