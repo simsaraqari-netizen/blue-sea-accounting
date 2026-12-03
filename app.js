@@ -984,6 +984,10 @@
     $('#settings-api-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       const url = ($('#settings-api-url').value || '').trim();
+      if (url && !url.startsWith('https://script.google.com/macros/s/')) {
+        showToast('هذا ليس رابط Web App — يجب أن يبدأ بـ https://script.google.com/macros/s/ وينتهي بـ /exec', 'error');
+        return;
+      }
       state.apiUrl = url;
       if (url) localStorage.setItem(STORAGE_KEYS.API_URL, url);
       else localStorage.removeItem(STORAGE_KEYS.API_URL);
@@ -1243,10 +1247,48 @@
     });
   }
 
+  /* ===================== الوضع الليلي والنهاري ===================== */
+  const THEME_KEY = 'bs_theme_v1';
+  const SUN_SVG = '<svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>';
+  const MOON_SVG = '<svg class="ico" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+
+  function applyTheme(theme) {
+    document.documentElement.dataset.theme = theme;
+    localStorage.setItem(THEME_KEY, theme);
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', theme === 'dark' ? '#12110E' : '#FFFDF7');
+    const isDark = theme === 'dark';
+    $$('[data-toggle-theme]').forEach((btn) => {
+      const label = btn.querySelector('.theme-label');
+      const svg = btn.querySelector('svg');
+      if (svg) svg.outerHTML = isDark ? SUN_SVG : MOON_SVG;
+      if (label) label.textContent = isDark ? 'الوضع النهاري' : 'الوضع الليلي';
+    });
+    if (window.Chart) {
+      window.Chart.defaults.color = isDark ? '#D6D3CD' : '#44403C';
+      window.Chart.defaults.borderColor = isDark ? '#2D2A24' : '#EDE8DA';
+      if (state.activeView === 'reports' && state.permissions.canViewReports && state.analytics) {
+        renderReports();
+      }
+    }
+  }
+
+  function setupThemeToggle() {
+    const current = document.documentElement.dataset.theme || localStorage.getItem(THEME_KEY) || 'light';
+    applyTheme(current);
+    $$('[data-toggle-theme]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+        applyTheme(next);
+      });
+    });
+  }
+
   /* ===================== التشغيل الأولي ===================== */
   async function init() {
     bindEvents();
     setupInstallApp();
+    setupThemeToggle();
 
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       navigator.serviceWorker.register('./sw.js').catch(() => {});

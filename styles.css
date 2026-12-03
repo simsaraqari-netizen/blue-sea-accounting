@@ -25,6 +25,64 @@
   --shadow: 0 1px 2px rgba(28, 25, 23, 0.04);
   --shadow-lg: 0 12px 28px rgba(28, 25, 23, 0.10);
   --nav-height: 64px;
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --brand: #FBBF24;
+  --brand-hover: #FDE047;
+  --brand-accent: #F59E0B;
+  --brand-accent-hover: #D97706;
+  --brand-ink: #14120E;
+  --brand-soft: rgba(245, 158, 11, 0.14);
+  --brand-border: rgba(245, 158, 11, 0.36);
+  --bg: #12110E;
+  --surface: #1C1A16;
+  --surface-alt: #24211C;
+  --text: #F5F3EE;
+  --text-secondary: #D6D3CD;
+  --text-muted: #9C968B;
+  --border: #2D2A24;
+  --border-strong: #3F3B32;
+  --success: #34D399;
+  --success-bg: rgba(16, 185, 129, 0.14);
+  --danger: #FB7185;
+  --danger-bg: rgba(244, 63, 94, 0.14);
+  --warning: #FBBF24;
+  --warning-bg: rgba(245, 158, 11, 0.14);
+  --shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+  --shadow-lg: 0 14px 34px rgba(0, 0, 0, 0.55);
+  color-scheme: dark;
+}
+
+:root[data-theme="dark"] .app-header {
+  background: rgba(28, 26, 22, 0.92);
+}
+
+:root[data-theme="dark"] .badge-inflow {
+  border-color: rgba(52, 211, 153, 0.3);
+}
+
+:root[data-theme="dark"] .badge-outflow {
+  border-color: rgba(251, 113, 133, 0.3);
+}
+
+:root[data-theme="dark"] .badge-warn,
+:root[data-theme="dark"] .demo-banner {
+  border-color: rgba(251, 191, 36, 0.35);
+}
+
+:root[data-theme="dark"] .btn-sm.danger {
+  border-color: rgba(251, 113, 133, 0.35);
+}
+
+:root[data-theme="dark"] .btn-sm.whatsapp {
+  border-color: rgba(52, 211, 153, 0.35);
+}
+
+:root[data-theme="dark"] .toast {
+  background: #2C2821;
+  border: 1px solid var(--border-strong);
 }
 
 *, *::before, *::after {
