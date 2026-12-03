@@ -1,0 +1,1110 @@
+/**
+ * البحر الأزرق العقارية — منطق تطبيق الهاتف (PWA) والمزامنة الثنائية مع Google Sheets
+ */
+(() => {
+  const Engine = window.AccountingEngine;
+  const STORAGE_KEYS = {
+    API_URL: 'bs_api_url_v1',
+    SESSION_PIN: 'bs_session_pin_v1',
+    DEMO_TX: 'bs_demo_tx_v1',
+    DEMO_EMPS: 'bs_demo_emps_v1',
+    DEMO_PINS: 'bs_demo_pins_v1'
+  };
+
+  const state = {
+    apiUrl: localStorage.getItem(STORAGE_KEYS.API_URL) || '',
+    pin: sessionStorage.getItem(STORAGE_KEYS.SESSION_PIN) || '',
+    role: null,
+    roleLabel: '',
+    permissions: {},
+    spreadsheetTitle: 'البحر الازرق العقارية',
+    syncedAt: '',
+    openingBalance: { cashbox: 0, partnerB: 0, partnerA: 0 },
+    employees: [],
+    rawTransactions: [],
+    transactions: [],
+    analytics: null,
+    activeView: 'dashboard',
+    pendingDeleteRow: null,
+    charts: {}
+  };
+
+  /* ===================== أدوات مساعدة ===================== */
+  const $ = (sel) => document.querySelector(sel);
+  const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+
+  function esc(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  let toastTimer = null;
+  function showToast(msg, variant = '') {
+    const el = $('#toast');
+    el.textContent = msg;
+    el.className = 'toast show' + (variant ? ' ' + variant : '');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { el.className = 'toast'; }, 3200);
+  }
+
+  function isLiveMode() {
+    return Boolean(state.apiUrl && state.apiUrl.startsWith('https://'));
+  }
+
+  /* ===================== طبقة الاتصال (Live vs Demo) ===================== */
+  function getDemoPins() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEYS.DEMO_PINS) || 'null');
+      if (saved && saved.admin && saved.partner_b && saved.staff) return saved;
+    } catch {}
+    return { admin: '1234', partner_b: '2222', staff: '0000' };
+  }
+
+  function getDemoStore() {
+    let txs = null;
+    let emps = null;
+    try { txs = JSON.parse(localStorage.getItem(STORAGE_KEYS.DEMO_TX) || 'null'); } catch {}
+    try { emps = JSON.parse(localStorage.getItem(STORAGE_KEYS.DEMO_EMPS) || 'null'); } catch {}
+    if (!Array.isArray(txs)) {
+      txs = JSON.parse(JSON.stringify(window.DEMO_DATA.transactions));
+      localStorage.setItem(STORAGE_KEYS.DEMO_TX, JSON.stringify(txs));
+    }
+    if (!Array.isArray(emps)) {
+      emps = [...window.DEMO_DATA.employees];
+      localStorage.setItem(STORAGE_KEYS.DEMO_EMPS, JSON.stringify(emps));
+    }
+    return { txs, emps };
+  }
+
+  function resolveDemoRole(pin) {
+    const pins = getDemoPins();
+    if (pin === pins.admin) return 'admin';
+    if (pin === pins.partner_b) return 'partner_b';
+    if (pin === pins.staff) return 'staff';
+    return null;
+  }
+
+  function roleMeta(role) {
+    const labels = {
+      admin: 'المدير (الشريك أ - ابوادم)',
+      partner_b: 'الشريك ب (ابوبسام)',
+      staff: 'موظف / مدخل بيانات'
+    };
+    const permissions = {
+      canAdd: true,
+      canEdit: role === 'admin' || role === 'partner_b',
+      canDelete: role === 'admin',
+      canViewReports: role === 'admin' || role === 'partner_b',
+      canViewPartnerA: role === 'admin',
+      canManageSettings: role === 'admin'
+    };
+    return { roleLabel: labels[role] || '', permissions };
+  }
+
+  async function apiCall(action, payload = {}) {
+    if (!isLiveMode()) {
+      return demoApiCall(action, payload);
+    }
+    const res = await fetch(state.apiUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action, pin: state.pin, ...payload })
+    });
+    if (!res.ok) throw new Error('فشل الاتصال بخادم Google Sheets (' + res.status + ')');
+    const json = await res.json();
+    if (!json.ok) throw new Error(json.error || 'تعذّر تنفيذ العملية');
+    return json;
+  }
+
+  async function demoApiCall(action, payload = {}) {
+    const role = resolveDemoRole(payload.pinOverride || state.pin);
+    if (!role) throw new Error('رمز الدخول (PIN) غير صحيح');
+    const meta = roleMeta(role);
+    const store = getDemoStore();
+
+    if (action === 'auth') {
+      return { ok: true, role, ...meta };
+    }
+    if (action === 'getAll') {
+      return {
+        ok: true,
+        spreadsheetTitle: window.DEMO_DATA.spreadsheetTitle,
+        syncedAt: Engine.formatNow(),
+        role,
+        ...meta,
+        openingBalance: window.DEMO_DATA.openingBalance,
+        employees: store.emps,
+        transactions: store.txs
+      };
+    }
+    if (action === 'addTransaction') {
+      const nextRow = store.txs.length ? Math.max(...store.txs.map((t) => t.rowNumber)) + 1 : 4;
+      const d = payload.data;
+      const pct = d.customPartnerAPct !== '' && d.customPartnerAPct !== null && d.customPartnerAPct !== undefined
+        ? Number(d.customPartnerAPct)
+        : Engine.getDefaultPartnerAPct(d.partner);
+      store.txs.push({
+        rowNumber: nextRow,
+        date: d.date || Engine.formatNow(),
+        description: d.description,
+        employee: d.employee || '',
+        partner: d.partner,
+        partnerAPct: pct,
+        isCustomPct: d.customPartnerAPct !== '' && d.customPartnerAPct !== null && d.customPartnerAPct !== undefined,
+        amount: Number(d.amount),
+        type: d.type
+      });
+      localStorage.setItem(STORAGE_KEYS.DEMO_TX, JSON.stringify(store.txs));
+      return { ok: true, rowNumber: nextRow, message: 'تم حفظ الحركة (معاينة تجريبية)' };
+    }
+    if (action === 'updateTransaction') {
+      const idx = store.txs.findIndex((t) => t.rowNumber === Number(payload.rowNumber));
+      if (idx === -1) throw new Error('الحركة غير موجودة');
+      const d = payload.data;
+      const pct = d.customPartnerAPct !== '' && d.customPartnerAPct !== null && d.customPartnerAPct !== undefined
+        ? Number(d.customPartnerAPct)
+        : Engine.getDefaultPartnerAPct(d.partner);
+      store.txs[idx] = {
+        ...store.txs[idx],
+        date: d.date || store.txs[idx].date,
+        description: d.description,
+        employee: d.employee || '',
+        partner: d.partner,
+        partnerAPct: pct,
+        isCustomPct: d.customPartnerAPct !== '' && d.customPartnerAPct !== null && d.customPartnerAPct !== undefined,
+        amount: Number(d.amount),
+        type: d.type
+      };
+      localStorage.setItem(STORAGE_KEYS.DEMO_TX, JSON.stringify(store.txs));
+      return { ok: true, message: 'تم تعديل الحركة (معاينة تجريبية)' };
+    }
+    if (action === 'deleteTransaction') {
+      store.txs = store.txs.filter((t) => t.rowNumber !== Number(payload.rowNumber));
+      localStorage.setItem(STORAGE_KEYS.DEMO_TX, JSON.stringify(store.txs));
+      return { ok: true, message: 'تم حذف الحركة (معاينة تجريبية)' };
+    }
+    if (action === 'addEmployee') {
+      const name = String(payload.name || '').trim();
+      if (!name) throw new Error('يرجى إدخال اسم الموظف');
+      if (!store.emps.includes(name)) {
+        store.emps.push(name);
+        localStorage.setItem(STORAGE_KEYS.DEMO_EMPS, JSON.stringify(store.emps));
+      }
+      return { ok: true, name, message: 'تمت إضافة الموظف' };
+    }
+    if (action === 'updatePins') {
+      const p = payload.pins;
+      if (!p || p.admin.length < 4 || p.partner_b.length < 4 || p.staff.length < 4) {
+        throw new Error('يجب أن يكون كل رمز 4 أرقام/أحرف على الأقل');
+      }
+      localStorage.setItem(STORAGE_KEYS.DEMO_PINS, JSON.stringify(p));
+      return { ok: true, message: 'تم تحديث الرموز في وضع المعاينة' };
+    }
+    throw new Error('أمر غير معروف');
+  }
+
+  /* ===================== تحميل البيانات والعرض ===================== */
+  async function syncData(silent = false) {
+    const syncBtn = $('#btn-sync');
+    if (syncBtn) syncBtn.textContent = '⏳';
+    try {
+      const res = await apiCall('getAll');
+      state.role = res.role;
+      state.roleLabel = res.roleLabel;
+      state.permissions = res.permissions;
+      state.spreadsheetTitle = res.spreadsheetTitle || 'البحر الازرق العقارية';
+      state.syncedAt = res.syncedAt || Engine.formatNow();
+      state.openingBalance = res.openingBalance || { cashbox: 0, partnerB: 0, partnerA: 0 };
+      state.employees = res.employees || [];
+      state.rawTransactions = res.transactions || [];
+      state.transactions = Engine.enrichTransactions(state.rawTransactions, state.openingBalance);
+      state.analytics = Engine.computeAnalytics(state.transactions, state.employees);
+
+      applyPermissionsUI();
+      populateSelects();
+      renderAllViews();
+      if (!silent) showToast(isLiveMode() ? 'تمت المزامنة مع Google Sheet بنجاح' : 'تم تحديث بيانات المعاينة', 'success');
+    } catch (err) {
+      showToast(err.message || 'تعذر جلب البيانات', 'error');
+    } finally {
+      if (syncBtn) syncBtn.textContent = '🔄';
+    }
+  }
+
+  function applyPermissionsUI() {
+    $('#header-title').textContent = state.spreadsheetTitle;
+    const dot = $('#sync-dot');
+    dot.className = 'sync-dot ' + (isLiveMode() ? '' : 'demo');
+    $('#header-role-status').textContent = `${state.roleLabel} • ${isLiveMode() ? 'متزامن' : 'معاينة'} ${state.syncedAt ? '(' + state.syncedAt.slice(11) + ')' : ''}`;
+    $('#demo-banner').hidden = isLiveMode();
+
+    $$('.nav-item[data-requires]').forEach((btn) => {
+      const req = btn.getAttribute('data-requires');
+      btn.hidden = !state.permissions[req];
+    });
+
+    $('#dashboard-partners-card').hidden = !state.permissions.canViewReports;
+    $('#admin-pins-section').hidden = !state.permissions.canManageSettings;
+    $('#btn-add-employee').hidden = !state.permissions.canEdit;
+  }
+
+  function populateSelects() {
+    // نوع المعاملة في النموذج والفلتر
+    const txTypeSel = $('#tx-type');
+    const filterTypeSel = $('#filter-type');
+    const curFilterType = filterTypeSel.value;
+
+    txTypeSel.innerHTML = Engine.ALL_TYPES.map((t) => {
+      const dir = Engine.getDrCr(t);
+      const tag = dir === 'مدين' ? ' (+ وارد)' : (dir === 'دائن' ? ' (- منصرف)' : '');
+      return `<option value="${esc(t)}">${esc(t)}${tag}</option>`;
+    }).join('');
+
+    filterTypeSel.innerHTML = '<option value="">كل الأنواع</option>' +
+      Engine.ALL_TYPES.map((t) => `<option value="${esc(t)}">${esc(t)}</option>`).join('');
+    filterTypeSel.value = curFilterType;
+
+    // الموظفين في النموذج والفلتر
+    const empNames = Array.from(new Set([
+      ...state.employees,
+      ...state.transactions.map((t) => t.employee).filter(Boolean)
+    ])).sort();
+
+    const txEmpSel = $('#tx-employee');
+    const filterEmpSel = $('#filter-employee');
+    const curFilterEmp = filterEmpSel.value;
+
+    txEmpSel.innerHTML = '<option value="">— بدون موظف —</option>' +
+      empNames.map((n) => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
+    filterEmpSel.innerHTML = '<option value="">كل الموظفين</option>' +
+      empNames.map((n) => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
+    filterEmpSel.value = curFilterEmp;
+  }
+
+  function renderAllViews() {
+    renderDashboard();
+    renderLedger();
+    if (state.permissions.canViewReports) {
+      renderReports();
+      renderEmployees();
+    }
+    if (state.permissions.canViewPartnerA) {
+      renderPartnerA();
+    }
+  }
+
+  /* ===================== 1. الرئيسية ===================== */
+  function renderDashboard() {
+    const a = state.analytics;
+    const isStaff = !state.permissions.canViewReports;
+    const kpiEl = $('#dashboard-kpis');
+
+    if (isStaff) {
+      kpiEl.innerHTML = `
+        <div class="kpi-card hero">
+          <span class="kpi-label">إجمالي الحركات المسجلة</span>
+          <span class="kpi-value">${state.transactions.length}</span>
+          <div class="kpi-meta"><span>وضع الإدخال السريع للموظف</span><span>جاهز للتسجيل</span></div>
+        </div>
+      `;
+    } else {
+      const cashClass = a.cashbox >= 0 ? 'pos' : 'neg';
+      const pAClass = a.partnerA.remaining >= 0 ? 'pos' : 'neg';
+      const pBClass = a.partnerB.remaining >= 0 ? 'pos' : 'neg';
+      kpiEl.innerHTML = `
+        <div class="kpi-card hero">
+          <span class="kpi-label">رصيد الصندوق الحالي</span>
+          <span class="kpi-value ${cashClass}">${Engine.formatMoney(a.cashbox)}</span>
+          <div class="kpi-meta">
+            <span>وارد: ${Engine.formatMoney(a.totalInflow)}</span>
+            <span>منصرف: ${Engine.formatMoney(a.totalOutflow)}</span>
+          </div>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">صافي الأرباح الكلي</span>
+          <span class="kpi-value pos">${Engine.formatMoney(a.totalPartners.netProfit)}</span>
+          <div class="kpi-meta"><span>تحصيل: ${Engine.formatMoney(a.totalPartners.collections)}</span></div>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">المتبقي لأبوبسام (ب)</span>
+          <span class="kpi-value ${pBClass}">${Engine.formatMoney(a.partnerB.remaining)}</span>
+          <div class="kpi-meta"><span>صافي ربح ب: ${Engine.formatMoney(a.partnerB.netProfit)}</span></div>
+        </div>
+        ${state.permissions.canViewPartnerA ? `
+        <div class="kpi-card">
+          <span class="kpi-label">المتبقي لأبوادم (أ)</span>
+          <span class="kpi-value ${pAClass}">${Engine.formatMoney(a.partnerA.remaining)}</span>
+          <div class="kpi-meta"><span>صافي ربح أ: ${Engine.formatMoney(a.partnerA.netProfit)}</span></div>
+        </div>` : ''}
+        <div class="kpi-card">
+          <span class="kpi-label">باقي السلف القائمة</span>
+          <span class="kpi-value">${Engine.formatMoney(a.totalLoansRemaining)}</span>
+          <div class="kpi-meta"><span>عدد الحركات: ${state.transactions.length}</span></div>
+        </div>
+      `;
+
+      // جدول ملخص الشركاء
+      $('#dashboard-partners-table').innerHTML = `
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>الشريك</th>
+              <th class="num">التحصيل</th>
+              <th class="num">المصروفات</th>
+              <th class="num">صافي الربح</th>
+              <th class="num">الإيداعات</th>
+              <th class="num">المسحوبات</th>
+              <th class="num">الرصيد المتبقي</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${state.permissions.canViewPartnerA ? `
+            <tr>
+              <td><strong>الشريك أ (ابوادم)</strong></td>
+              <td class="num">${Engine.formatMoney(a.partnerA.collections)}</td>
+              <td class="num">${Engine.formatMoney(a.partnerA.expenses)}</td>
+              <td class="num">${Engine.formatMoney(a.partnerA.netProfit)}</td>
+              <td class="num">${Engine.formatMoney(a.partnerA.deposits)}</td>
+              <td class="num">${Engine.formatMoney(a.partnerA.withdrawals)}</td>
+              <td class="num"><strong>${Engine.formatMoney(a.partnerA.remaining)}</strong></td>
+            </tr>` : ''}
+            <tr>
+              <td><strong>الشريك ب (ابوبسام)</strong></td>
+              <td class="num">${Engine.formatMoney(a.partnerB.collections)}</td>
+              <td class="num">${Engine.formatMoney(a.partnerB.expenses)}</td>
+              <td class="num">${Engine.formatMoney(a.partnerB.netProfit)}</td>
+              <td class="num">${Engine.formatMoney(a.partnerB.deposits)}</td>
+              <td class="num">${Engine.formatMoney(a.partnerB.withdrawals)}</td>
+              <td class="num"><strong>${Engine.formatMoney(a.partnerB.remaining)}</strong></td>
+            </tr>
+          </tbody>
+          ${state.permissions.canViewPartnerA ? `
+          <tfoot>
+            <tr>
+              <td>الإجمالي</td>
+              <td class="num">${Engine.formatMoney(a.totalPartners.collections)}</td>
+              <td class="num">${Engine.formatMoney(a.totalPartners.expenses)}</td>
+              <td class="num">${Engine.formatMoney(a.totalPartners.netProfit)}</td>
+              <td class="num">${Engine.formatMoney(a.totalPartners.deposits)}</td>
+              <td class="num">${Engine.formatMoney(a.totalPartners.withdrawals)}</td>
+              <td class="num">${Engine.formatMoney(a.totalPartners.remaining)}</td>
+            </tr>
+          </tfoot>` : ''}
+        </table>
+      `;
+    }
+
+    // أحدث 6 حركات
+    const recent = [...state.transactions].reverse().slice(0, 6);
+    $('#recent-tx-list').innerHTML = recent.length
+      ? recent.map(renderTxCard).join('')
+      : '<p style="color:var(--text-muted);text-align:center;">لا توجد حركات مسجلة بعد.</p>';
+  }
+
+  /* ===================== 2. السجل ===================== */
+  function renderLedger() {
+    const q = ($('#filter-search').value || '').trim().toLowerCase();
+    const fType = $('#filter-type').value;
+    const fEmp = $('#filter-employee').value;
+    const fPartner = $('#filter-partner').value;
+
+    const filtered = [...state.transactions].reverse().filter((tx) => {
+      if (fType && tx.type !== fType) return false;
+      if (fEmp && tx.employee !== fEmp) return false;
+      if (fPartner && tx.partner !== fPartner) return false;
+      if (q) {
+        const hay = `${tx.description} ${tx.date} ${tx.employee} ${tx.type}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    $('#ledger-count-badge').textContent = `${filtered.length} حركة`;
+    $('#ledger-tx-list').innerHTML = filtered.length
+      ? filtered.map(renderTxCard).join('')
+      : '<p style="color:var(--text-muted);text-align:center;">لا توجد نتائج مطابقة للبحث.</p>';
+  }
+
+  function renderTxCard(tx) {
+    const col = Engine.TYPE_COLORS[tx.type] || { bg: '#F1F5F9', text: '#334155', border: '#CBD5E1' };
+    const isIn = tx.drCr === 'مدين';
+    const sign = isIn ? '+' : (tx.drCr === 'دائن' ? '-' : '');
+    const amtCls = isIn ? 'inflow' : (tx.drCr === 'دائن' ? 'outflow' : '');
+    const pctLabel = `${Math.round(tx.partnerAPct * 100)}% أ / ${Math.round((1 - tx.partnerAPct) * 100)}% ب`;
+
+    return `
+      <article class="tx-item">
+        <div class="tx-top">
+          <div>
+            <p class="tx-desc">${esc(tx.description || 'بدون بيان')}</p>
+            <div class="tx-badges">
+              <span class="badge" style="background:${col.bg};color:${col.text};border-color:${col.border};">${esc(tx.type)}</span>
+              <span class="badge badge-neutral">الشريك: ${esc(tx.partner)} (${pctLabel})</span>
+              ${tx.employee ? `<span class="badge badge-neutral">👤 ${esc(tx.employee)}</span>` : ''}
+              ${tx.isCustomPct ? `<span class="badge badge-warn">نسبة مخصصة</span>` : ''}
+              ${tx.hasDrCrMismatch ? `<span class="badge badge-warn">⚠️ تعارض دائن/مدين</span>` : ''}
+            </div>
+          </div>
+          <div class="tx-amount ${amtCls}">${sign}${Engine.formatMoney(tx.amount)}</div>
+        </div>
+        <div class="tx-footer">
+          <div>
+            <span>🕒 ${esc(tx.date)}</span>
+            ${state.permissions.canViewReports ? ` • <span>الصندوق: <strong>${Engine.formatMoney(tx.cashbox)}</strong></span>` : ''}
+            ${state.permissions.canViewPartnerA ? ` • <span>أ: ${Engine.formatMoney(tx.shareA)} | ب: ${Engine.formatMoney(tx.shareB)}</span>` : ''}
+          </div>
+          <div class="tx-actions">
+            ${state.permissions.canEdit ? `<button type="button" class="btn-sm" data-edit-row="${tx.rowNumber}">تعديل</button>` : ''}
+            ${state.permissions.canDelete ? `<button type="button" class="btn-sm danger" data-delete-row="${tx.rowNumber}">حذف</button>` : ''}
+          </div>
+        </div>
+      </article>
+    `;
+  }
+
+  /* ===================== 3. التقارير والرسوم البيانية ===================== */
+  function renderReports() {
+    const a = state.analytics;
+    $('#reports-cashbox-kpis').innerHTML = `
+      <div class="kpi-card">
+        <span class="kpi-label">وارد الصندوق (مدين)</span>
+        <span class="kpi-value pos">${Engine.formatMoney(a.totalInflow)}</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">منصرف الصندوق (دائن)</span>
+        <span class="kpi-value neg">${Engine.formatMoney(a.totalOutflow)}</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">إجمالي العمولات والإيرادات</span>
+        <span class="kpi-value">${Engine.formatMoney(a.totalPartners.collections)}</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">إجمالي المصاريف والعمولات</span>
+        <span class="kpi-value">${Engine.formatMoney(a.totalPartners.expenses)}</span>
+      </div>
+    `;
+
+    if (typeof window.Chart === 'undefined') return;
+    const activeEmps = a.employees.filter((e) => e.commissionsCollected > 0 || e.totalOut > 0);
+    const loanEmps = a.employees.filter((e) => e.loansTaken > 0);
+
+    drawChart('chart-emp-perf', {
+      type: 'bar',
+      data: {
+        labels: activeEmps.map((e) => e.name),
+        datasets: [
+          { label: 'التحصيل', data: activeEmps.map((e) => e.commissionsCollected), backgroundColor: '#0E6BA8' },
+          { label: 'المنصرف', data: activeEmps.map((e) => e.totalOut), backgroundColor: '#F59E0B' },
+          { label: 'صافي المساهمة', data: activeEmps.map((e) => e.netContribution), backgroundColor: '#10B981' }
+        ]
+      },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+    });
+
+    const commEmps = a.employees.filter((e) => e.commissionsCollected > 0);
+    drawChart('chart-commissions-pie', {
+      type: 'doughnut',
+      data: {
+        labels: commEmps.map((e) => e.name),
+        datasets: [{
+          data: commEmps.map((e) => e.commissionsCollected),
+          backgroundColor: ['#0B3B60', '#0E6BA8', '#38BDF8', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6', '#EC4899']
+        }]
+      },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+    });
+
+    drawChart('chart-loans', {
+      type: 'bar',
+      data: {
+        labels: loanEmps.length ? loanEmps.map((e) => e.name) : ['لا توجد سلف'],
+        datasets: [
+          { label: 'المستلم', data: loanEmps.map((e) => e.loansTaken), backgroundColor: '#EC4899' },
+          { label: 'المسدد', data: loanEmps.map((e) => e.loansRepaid), backgroundColor: '#10B981' },
+          { label: 'المتبقي', data: loanEmps.map((e) => e.loansRemaining), backgroundColor: '#EF4444' }
+        ]
+      },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+    });
+
+    const expTypes = ['مصاريف', 'اعلانات', 'عمولات موظفين', 'مسحوبات', 'سلف'];
+    drawChart('chart-expenses', {
+      type: 'bar',
+      data: {
+        labels: expTypes,
+        datasets: [{
+          label: 'المبلغ',
+          data: expTypes.map((t) => a.byType[t] || 0),
+          backgroundColor: ['#EF4444', '#F97316', '#F59E0B', '#8B5CF6', '#EC4899']
+        }]
+      },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+    });
+  }
+
+  function drawChart(canvasId, config) {
+    if (state.charts[canvasId]) state.charts[canvasId].destroy();
+    const ctx = document.getElementById(canvasId);
+    if (!ctx) return;
+    state.charts[canvasId] = new window.Chart(ctx, config);
+  }
+
+  /* ===================== 4. الموظفين والسلف ===================== */
+  function renderEmployees() {
+    const emps = state.analytics.employees;
+    const sum = (fn) => emps.reduce((s, e) => s + fn(e), 0);
+
+    $('#employees-perf-table').innerHTML = `
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>الموظف</th>
+            <th class="num">عمولات محصلة</th>
+            <th class="num">عمولات مدفوعة</th>
+            <th class="num">مصاريف وإعلانات</th>
+            <th class="num">صافي المساهمة</th>
+            <th>كشف</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${emps.map((e) => `
+            <tr>
+              <td><strong>${esc(e.name)}</strong></td>
+              <td class="num">${Engine.formatMoney(e.commissionsCollected)}</td>
+              <td class="num">${Engine.formatMoney(e.commissionsPaid)}</td>
+              <td class="num">${Engine.formatMoney(e.expensesRecorded)}</td>
+              <td class="num"><strong>${Engine.formatMoney(e.netContribution)}</strong></td>
+              <td>
+                <button type="button" class="btn-sm" data-print-emp="${esc(e.name)}">PDF</button>
+                <button type="button" class="btn-sm whatsapp" data-wa-emp="${esc(e.name)}">واتساب</button>
+              </td>
+            </tr>
+          `).join('')}
+        </tbody>
+        <tfoot>
+          <tr>
+            <td>الإجمالي (${emps.length})</td>
+            <td class="num">${Engine.formatMoney(sum((e) => e.commissionsCollected))}</td>
+            <td class="num">${Engine.formatMoney(sum((e) => e.commissionsPaid))}</td>
+            <td class="num">${Engine.formatMoney(sum((e) => e.expensesRecorded))}</td>
+            <td class="num">${Engine.formatMoney(sum((e) => e.netContribution))}</td>
+            <td></td>
+          </tr>
+        </tfoot>
+      </table>
+    `;
+
+    $('#employees-loans-table').innerHTML = `
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>الموظف</th>
+            <th class="num">السلف المستلمة</th>
+            <th class="num">المسدد</th>
+            <th class="num">باقي السلف</th>
+            <th>حالة السداد</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${emps.map((e) => `
+            <tr>
+              <td><strong>${esc(e.name)}</strong></td>
+              <td class="num">${Engine.formatMoney(e.loansTaken)}</td>
+              <td class="num">${Engine.formatMoney(e.loansRepaid)}</td>
+              <td class="num"><strong>${Engine.formatMoney(e.loansRemaining)}</strong></td>
+              <td><span class="badge ${e.loansRemaining > 0 ? 'badge-warn' : 'badge-neutral'}">${esc(e.loanStatus)}</span></td>
+            </tr>
+          `).join('')}
+        </tbody>
+        <tfoot>
+          <tr>
+            <td>الإجمالي</td>
+            <td class="num">${Engine.formatMoney(sum((e) => e.loansTaken))}</td>
+            <td class="num">${Engine.formatMoney(sum((e) => e.loansRepaid))}</td>
+            <td class="num">${Engine.formatMoney(sum((e) => e.loansRemaining))}</td>
+            <td>${sum((e) => e.loansRemaining) > 0 ? 'متبقي سلف قائمة' : 'تم سداد كافة السلف'}</td>
+          </tr>
+        </tfoot>
+      </table>
+    `;
+  }
+
+  /* ===================== 5. كشف حساب الشريك أ (المحمي) ===================== */
+  function renderPartnerA() {
+    const pA = state.analytics.partnerA;
+    $('#partner-a-kpis').innerHTML = `
+      <div class="kpi-card">
+        <span class="kpi-label">إجمالي التحصيل (أ)</span>
+        <span class="kpi-value pos">${Engine.formatMoney(pA.collections)}</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">إجمالي المصاريف (أ)</span>
+        <span class="kpi-value neg">${Engine.formatMoney(pA.expenses)}</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">صافي الأرباح (أ)</span>
+        <span class="kpi-value">${Engine.formatMoney(pA.netProfit)}</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">الرصيد المتبقي لأبوادم</span>
+        <span class="kpi-value ${pA.remaining >= 0 ? 'pos' : 'neg'}">${Engine.formatMoney(pA.remaining)}</span>
+        <div class="kpi-meta"><span>مسحوبات: ${Engine.formatMoney(pA.withdrawals)}</span></div>
+      </div>
+    `;
+
+    const pATxs = [...state.transactions]
+      .filter((t) => t.partner === 'أ' || t.partner === 'كلاهما' || t.shareA > 0)
+      .reverse();
+
+    $('#partner-a-tx-list').innerHTML = pATxs.length
+      ? pATxs.map(renderTxCard).join('')
+      : '<p style="color:var(--text-muted);text-align:center;">لا توجد حركات للشريك أ.</p>';
+  }
+
+  /* ===================== PDF & واتساب ===================== */
+  function printStatement(title, summaryPairs, txs, amountColLabel = 'المبلغ', amountFn = (t) => t.amount) {
+    const html = `
+      <h1>${esc(state.spreadsheetTitle)} — ${esc(title)}</h1>
+      <p>تاريخ استخراج الكشف: ${esc(Engine.formatNow())} | عدد الحركات: ${txs.length}</p>
+      <table>
+        <thead><tr>${summaryPairs.map(([k]) => `<th>${esc(k)}</th>`).join('')}</tr></thead>
+        <tbody><tr>${summaryPairs.map(([, v]) => `<td><strong>${esc(v)}</strong></td>`).join('')}</tr></tbody>
+      </table>
+      <table>
+        <thead>
+          <tr>
+            <th>التاريخ</th>
+            <th>البيان</th>
+            <th>الموظف</th>
+            <th>النوع</th>
+            <th>الشريك</th>
+            <th>${esc(amountColLabel)}</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${txs.map((t) => `
+            <tr>
+              <td>${esc(t.date)}</td>
+              <td>${esc(t.description)}</td>
+              <td>${esc(t.employee || '-')}</td>
+              <td>${esc(t.type)}</td>
+              <td>${esc(t.partner)}</td>
+              <td>${Engine.formatMoney(amountFn(t))}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    `;
+    $('#print-statement').innerHTML = html;
+    window.print();
+  }
+
+  function shareWhatsApp(text) {
+    const url = `https://wa.me/?text=${encodeURIComponent(text)}`;
+    window.open(url, '_blank', 'noopener');
+  }
+
+  function exportPartnerStatement(partnerKey, mode) {
+    const isA = partnerKey === 'A';
+    const p = isA ? state.analytics.partnerA : state.analytics.partnerB;
+    const title = isA ? 'كشف حساب الشريك أ (ابوادم)' : 'كشف حساب الشريك ب (ابوبسام)';
+    const txs = state.transactions.filter((t) => isA ? (t.partner === 'أ' || t.partner === 'كلاهما' || t.shareA > 0) : (t.partner === 'ب' || t.partner === 'كلاهما' || t.shareB > 0));
+
+    if (mode === 'pdf') {
+      printStatement(title, [
+        ['إجمالي التحصيل', Engine.formatMoney(p.collections)],
+        ['إجمالي المصروفات', Engine.formatMoney(p.expenses)],
+        ['صافي الأرباح', Engine.formatMoney(p.netProfit)],
+        ['الإيداعات', Engine.formatMoney(p.deposits)],
+        ['المسحوبات', Engine.formatMoney(p.withdrawals)],
+        ['الرصيد المتبقي', Engine.formatMoney(p.remaining)]
+      ], txs, isA ? 'نصيب ابوادم' : 'نصيب ابوبسام', (t) => isA ? t.shareA : t.shareB);
+    } else {
+      const msg = Engine.buildWhatsAppStatement(title, [
+        `• إجمالي التحصيل: *${Engine.formatMoney(p.collections)}*`,
+        `• إجمالي المصروفات: *${Engine.formatMoney(p.expenses)}*`,
+        `• صافي الأرباح: *${Engine.formatMoney(p.netProfit)}*`,
+        `• الإيداعات: *${Engine.formatMoney(p.deposits)}*`,
+        `• المسحوبات: *${Engine.formatMoney(p.withdrawals)}*`,
+        `• الرصيد المتبقي: *${Engine.formatMoney(p.remaining)}*`
+      ], txs);
+      shareWhatsApp(msg);
+    }
+  }
+
+  function exportEmployeeStatement(empName, mode) {
+    const emp = state.analytics.employees.find((e) => e.name === empName);
+    if (!emp) return;
+    const txs = state.transactions.filter((t) => t.employee === empName);
+    const title = `كشف حساب الموظف: ${empName}`;
+
+    if (mode === 'pdf') {
+      printStatement(title, [
+        ['العمولات المحصلة', Engine.formatMoney(emp.commissionsCollected)],
+        ['عمولات مدفوعة', Engine.formatMoney(emp.commissionsPaid)],
+        ['مصاريف وإعلانات', Engine.formatMoney(emp.expensesRecorded)],
+        ['صافي المساهمة', Engine.formatMoney(emp.netContribution)],
+        ['باقي السلف', Engine.formatMoney(emp.loansRemaining)]
+      ], txs);
+    } else {
+      const msg = Engine.buildWhatsAppStatement(title, [
+        `• العمولات المحصلة: *${Engine.formatMoney(emp.commissionsCollected)}*`,
+        `• عمولات مدفوعة: *${Engine.formatMoney(emp.commissionsPaid)}*`,
+        `• مصاريف وإعلانات: *${Engine.formatMoney(emp.expensesRecorded)}*`,
+        `• صافي المساهمة: *${Engine.formatMoney(emp.netContribution)}*`,
+        `• باقي السلف (${emp.loanStatus}): *${Engine.formatMoney(emp.loansRemaining)}*`
+      ], txs);
+      shareWhatsApp(msg);
+    }
+  }
+
+  /* ===================== نافذة إضافة / تعديل حركة ===================== */
+  function updateLivePreview() {
+    const amount = parseFloat(($('#tx-amount').value || '0').replace(/,/g, '')) || 0;
+    const type = $('#tx-type').value;
+    const partnerRadio = document.querySelector('input[name="partner"]:checked');
+    const partner = partnerRadio ? partnerRadio.value : 'كلاهما';
+    const customStr = ($('#tx-custom-pct').value || '').trim();
+
+    let pctA = Engine.getDefaultPartnerAPct(partner);
+    if (customStr !== '') {
+      const num = parseFloat(customStr);
+      if (!isNaN(num) && num >= 0 && num <= 100) pctA = num > 1 ? num / 100 : num;
+    }
+
+    const drCr = Engine.getDrCr(type);
+    $('#prev-drcr').textContent = drCr === 'مدين' ? 'مدين (+ وارد)' : (drCr === 'دائن' ? 'دائن (- منصرف)' : 'تحت التسوية');
+    $('#prev-share-a').textContent = Engine.formatMoney(amount * pctA);
+    $('#prev-share-b').textContent = Engine.formatMoney(amount * (1 - pctA));
+  }
+
+  function openTxDialog(prefillType = '', editRowNumber = null) {
+    const form = $('#tx-form');
+    form.reset();
+    $('#tx-row-number').value = '';
+
+    if (editRowNumber) {
+      const tx = state.transactions.find((t) => t.rowNumber === Number(editRowNumber));
+      if (!tx) return;
+      $('#tx-dialog-title').textContent = `تعديل الحركة (صف ${tx.rowNumber})`;
+      $('#tx-submit-btn').textContent = 'حفظ التعديلات في الشيت';
+      $('#tx-row-number').value = tx.rowNumber;
+      $('#tx-amount').value = tx.amount;
+      $('#tx-type').value = tx.type;
+      $('#tx-description').value = tx.description;
+      $('#tx-employee').value = tx.employee || '';
+      $('#tx-date').value = tx.date;
+      const rad = document.querySelector(`input[name="partner"][value="${CSS.escape(tx.partner)}"]`);
+      if (rad) rad.checked = true;
+      $('#tx-custom-pct').value = tx.isCustomPct ? String(Math.round(tx.partnerAPct * 100)) : '';
+    } else {
+      $('#tx-dialog-title').textContent = 'تسجيل حركة مالية جديدة';
+      $('#tx-submit-btn').textContent = 'حفظ ومزامنة مع الشيت';
+      $('#tx-date').value = Engine.formatNow();
+      if (prefillType) $('#tx-type').value = prefillType;
+    }
+
+    updateLivePreview();
+    $('#tx-dialog').showModal();
+    $('#tx-amount').focus();
+  }
+
+  /* ===================== التنقل والأحداث ===================== */
+  function switchView(viewName) {
+    state.activeView = viewName;
+    $$('.view-section').forEach((sec) => { sec.hidden = sec.id !== `view-${viewName}`; });
+    $$('.nav-item').forEach((btn) => { btn.classList.toggle('active', btn.dataset.view === viewName); });
+    if (viewName === 'reports' && state.permissions.canViewReports) {
+      renderReports();
+    }
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }
+
+  function setupDialogLightDismissFallback() {
+    if (!('closedBy' in HTMLDialogElement.prototype)) {
+      const outside = (e, dialog) => {
+        const r = dialog.getBoundingClientRect();
+        return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+      };
+      for (const dialog of document.querySelectorAll('dialog[closedby="any"]')) {
+        let pressedOutside = false;
+        dialog.addEventListener('pointerdown', (e) => { pressedOutside = outside(e, dialog); });
+        dialog.addEventListener('pointerup', (e) => { if (pressedOutside && outside(e, dialog)) dialog.close(); });
+      }
+    }
+  }
+
+  function bindEvents() {
+    setupDialogLightDismissFallback();
+
+    // أزرار إغلاق النوافذ
+    $$('[data-close-dialog]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const d = document.getElementById(btn.dataset.closeDialog);
+        if (d) d.close();
+      });
+    });
+
+    // تسجيل الدخول
+    $('#login-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const pin = ($('#login-pin').value || '').trim();
+      const errEl = $('#login-error');
+      errEl.textContent = '';
+      if (!pin) { errEl.textContent = 'يرجى إدخال رمز الدخول'; return; }
+
+      const btn = $('#login-submit-btn');
+      btn.disabled = true;
+      btn.textContent = 'جارٍ التحقق...';
+      try {
+        state.pin = pin;
+        await apiCall('auth');
+        sessionStorage.setItem(STORAGE_KEYS.SESSION_PIN, pin);
+        $('#login-screen').hidden = true;
+        $('#app-shell').hidden = false;
+        await syncData(true);
+      } catch (err) {
+        state.pin = '';
+        errEl.textContent = err.message || 'رمز الدخول غير صحيح';
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'دخول للنظام';
+      }
+    });
+
+    // فتح الإعدادات من شاشة الدخول أو الشريط العلوي
+    const openSettings = () => {
+      $('#settings-api-url').value = state.apiUrl;
+      $('#settings-dialog').showModal();
+    };
+    $('#open-setup-from-login').addEventListener('click', openSettings);
+    $('#btn-settings').addEventListener('click', openSettings);
+    $('#btn-connect-now').addEventListener('click', openSettings);
+
+    // حفظ رابط Apps Script
+    $('#settings-api-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const url = ($('#settings-api-url').value || '').trim();
+      state.apiUrl = url;
+      if (url) localStorage.setItem(STORAGE_KEYS.API_URL, url);
+      else localStorage.removeItem(STORAGE_KEYS.API_URL);
+
+      $('#settings-dialog').close();
+      showToast(url ? 'تم حفظ رابط Google Sheet بنجاح' : 'تم التبديل لوضع المعاينة التجريبي', 'success');
+      if (state.pin) await syncData(false);
+    });
+
+    // فحص الاتصال بالرابط
+    $('#btn-test-api').addEventListener('click', async () => {
+      const url = ($('#settings-api-url').value || '').trim();
+      if (!url) { showToast('أدخل رابط Web App أولاً', 'error'); return; }
+      try {
+        const res = await fetch(url);
+        const json = await res.json();
+        if (json.ok) showToast('الاتصال ناجح: ' + (json.service || 'API يعمل'), 'success');
+        else showToast('الرابط لا يستجيب بالصيغة المتوقعة', 'error');
+      } catch {
+        showToast('تعذر الاتصال بالرابط — تأكد من نشره بصلاحية Anyone', 'error');
+      }
+    });
+
+    // تحديث رموز PIN (للمدير)
+    $('#settings-pins-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const pins = {
+        admin: $('#pin-admin').value.trim(),
+        partner_b: $('#pin-partner-b').value.trim(),
+        staff: $('#pin-staff').value.trim()
+      };
+      try {
+        const res = await apiCall('updatePins', { pins });
+        state.pin = pins.admin;
+        sessionStorage.setItem(STORAGE_KEYS.SESSION_PIN, pins.admin);
+        showToast(res.message || 'تم تحديث رموز الدخول', 'success');
+        $('#settings-pins-form').reset();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
+
+    // مزامنة وخروج
+    $('#btn-sync').addEventListener('click', () => syncData(false));
+    $('#btn-logout').addEventListener('click', () => {
+      sessionStorage.removeItem(STORAGE_KEYS.SESSION_PIN);
+      state.pin = '';
+      $('#login-pin').value = '';
+      $('#app-shell').hidden = true;
+      $('#login-screen').hidden = false;
+    });
+
+    // التنقل السفلي والأزرار السريعة
+    $$('.nav-item').forEach((btn) => {
+      btn.addEventListener('click', () => switchView(btn.dataset.view));
+    });
+    $('#btn-view-all-tx').addEventListener('click', () => switchView('ledger'));
+    $('#fab-add').addEventListener('click', () => openTxDialog());
+
+    $$('[data-quick-type]').forEach((btn) => {
+      btn.addEventListener('click', () => openTxDialog(btn.dataset.quickType));
+    });
+
+    // فلاتر السجل
+    ['#filter-search', '#filter-type', '#filter-employee', '#filter-partner'].forEach((sel) => {
+      $(sel).addEventListener('input', renderLedger);
+      $(sel).addEventListener('change', renderLedger);
+    });
+
+    // معاينة النموذج المباشرة
+    ['#tx-amount', '#tx-type', '#tx-custom-pct'].forEach((sel) => {
+      $(sel).addEventListener('input', updateLivePreview);
+      $(sel).addEventListener('change', updateLivePreview);
+    });
+    $$('input[name="partner"]').forEach((r) => r.addEventListener('change', updateLivePreview));
+
+    // حفظ حركة جديدة أو معدلة
+    $('#tx-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const amount = parseFloat(($('#tx-amount').value || '').replace(/,/g, ''));
+      const description = ($('#tx-description').value || '').trim();
+      const type = $('#tx-type').value;
+      const employee = $('#tx-employee').value;
+      const date = ($('#tx-date').value || '').trim() || Engine.formatNow();
+      const partner = (document.querySelector('input[name="partner"]:checked') || {}).value || 'كلاهما';
+      const customRaw = ($('#tx-custom-pct').value || '').trim();
+      const rowNumber = $('#tx-row-number').value;
+
+      if (isNaN(amount) || amount <= 0) {
+        showToast('يرجى إدخال مبلغ صحيح أكبر من صفر', 'error');
+        $('#tx-amount').focus();
+        return;
+      }
+      if (!description) {
+        showToast('يرجى إدخال البيان', 'error');
+        $('#tx-description').focus();
+        return;
+      }
+
+      let customPartnerAPct = '';
+      if (customRaw !== '') {
+        const pctNum = parseFloat(customRaw);
+        if (isNaN(pctNum) || pctNum < 0 || pctNum > 100) {
+          showToast('النسبة المخصصة يجب أن تكون بين 0 و 100', 'error');
+          return;
+        }
+        customPartnerAPct = pctNum > 1 ? pctNum / 100 : pctNum;
+      }
+
+      const btn = $('#tx-submit-btn');
+      btn.disabled = true;
+      btn.textContent = 'جارٍ الحفظ والمزامنة...';
+      try {
+        const data = { amount, description, type, employee, date, partner, customPartnerAPct };
+        if (rowNumber) {
+          await apiCall('updateTransaction', { rowNumber: Number(rowNumber), data });
+        } else {
+          await apiCall('addTransaction', { data });
+        }
+        $('#tx-dialog').close();
+        await syncData(true);
+        showToast(rowNumber ? 'تم تعديل الحركة ومزامنتها في الشيت' : 'تمت إضافة الحركة ومزامنتها في الشيت', 'success');
+      } catch (err) {
+        showToast(err.message || 'فشل الحفظ', 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'حفظ ومزامنة مع الشيت';
+      }
+    });
+
+    // تفويض أحداث تعديل/حذف/كشف موظف
+    document.addEventListener('click', (e) => {
+      const editBtn = e.target.closest('[data-edit-row]');
+      if (editBtn) { openTxDialog('', editBtn.dataset.editRow); return; }
+
+      const delBtn = e.target.closest('[data-delete-row]');
+      if (delBtn) {
+        state.pendingDeleteRow = Number(delBtn.dataset.deleteRow);
+        $('#delete-dialog-msg').textContent = `هل أنت متأكد من حذف الحركة في الصف رقم (${state.pendingDeleteRow}) نهائياً من الشيت؟`;
+        $('#delete-dialog').showModal();
+        return;
+      }
+
+      const printEmp = e.target.closest('[data-print-emp]');
+      if (printEmp) { exportEmployeeStatement(printEmp.dataset.printEmp, 'pdf'); return; }
+
+      const waEmp = e.target.closest('[data-wa-emp]');
+      if (waEmp) { exportEmployeeStatement(waEmp.dataset.waEmp, 'wa'); return; }
+    });
+
+    // تأكيد الحذف (قراءة dialog.returnValue وتصفيرها)
+    $('#delete-dialog').addEventListener('close', async () => {
+      const dialog = $('#delete-dialog');
+      const val = dialog.returnValue;
+      dialog.returnValue = '';
+      if (val === 'confirm' && state.pendingDeleteRow) {
+        try {
+          await apiCall('deleteTransaction', { rowNumber: state.pendingDeleteRow });
+          await syncData(true);
+          showToast('تم حذف الحركة وتحديث الشيت بنجاح', 'success');
+        } catch (err) {
+          showToast(err.message || 'تعذر الحذف', 'error');
+        }
+      }
+      state.pendingDeleteRow = null;
+    });
+
+    // إضافة موظف جديد
+    $('#btn-add-employee').addEventListener('click', () => {
+      $('#employee-form').reset();
+      $('#employee-dialog').showModal();
+    });
+    $('#employee-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const name = ($('#new-emp-name').value || '').trim();
+      if (!name) return;
+      try {
+        await apiCall('addEmployee', { name });
+        $('#employee-dialog').close();
+        await syncData(true);
+        showToast(`تمت إضافة الموظف "${name}" بنجاح`, 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
+
+    // أزرار تصدير PDF وواتساب للشركاء
+    $('#btn-print-partner-a').addEventListener('click', () => exportPartnerStatement('A', 'pdf'));
+    $('#btn-wa-partner-a').addEventListener('click', () => exportPartnerStatement('A', 'wa'));
+    $('#btn-print-partner-b').addEventListener('click', () => exportPartnerStatement('B', 'pdf'));
+    $('#btn-wa-partner-b').addEventListener('click', () => exportPartnerStatement('B', 'wa'));
+  }
+
+  /* ===================== التشغيل الأولي ===================== */
+  async function init() {
+    bindEvents();
+
+    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+
+    if (state.pin) {
+      try {
+        await apiCall('auth');
+        $('#login-screen').hidden = true;
+        $('#app-shell').hidden = false;
+        await syncData(true);
+        return;
+      } catch {
+        sessionStorage.removeItem(STORAGE_KEYS.SESSION_PIN);
+        state.pin = '';
+      }
+    }
+    $('#login-screen').hidden = false;
+    $('#app-shell').hidden = true;
+  }
+
+  document.addEventListener('DOMContentLoaded', init);
+})();

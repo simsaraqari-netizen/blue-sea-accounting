@@ -1,0 +1,20 @@
+{
+  "name": "البحر الأزرق العقارية — المحاسب العقاري",
+  "short_name": "البحر الأزرق",
+  "description": "نظام محاسبة عقارية متكامل متزامن لحظياً مع Google Sheets",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0B3B60",
+  "theme_color": "#0B3B60",
+  "dir": "rtl",
+  "lang": "ar",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0B3B60">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>البحر الأزرق العقارية — المحاسب العقاري</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/svg+xml" href="./icon.svg">
+  <link rel="apple-touch-icon" href="./icon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js" defer></script>
+</head>
+<body>
+
+  <!-- شاشة تسجيل الدخول برمز PIN -->
+  <section id="login-screen" class="login-screen" aria-labelledby="login-title">
+    <div class="login-card">
+      <img src="./icon.svg" alt="شعار البحر الأزرق العقارية">
+      <h1 id="login-title">البحر الأزرق العقارية</h1>
+      <p>نظام المحاسبة العقارية المتزامن مع Google Sheets</p>
+
+      <form id="login-form" novalidate>
+        <div class="form-group">
+          <label for="login-pin">رمز الدخول (PIN)</label>
+          <input
+            id="login-pin"
+            name="pin"
+            type="password"
+            inputmode="numeric"
+            autocomplete="current-password"
+            placeholder="أدخل رمز الدخول"
+            required
+            minlength="4"
+            enterkeyhint="done"
+          >
+        </div>
+        <button type="submit" class="btn btn-primary btn-block" id="login-submit-btn">دخول للنظام</button>
+      </form>
+
+      <div id="login-error" role="alert" style="color:var(--danger);font-size:0.84rem;margin-top:8px;min-height:1.2em;"></div>
+
+      <div class="pin-hints" id="demo-pin-hints">
+        <strong>رموز الدخول الافتراضية (يمكنك تغييرها من الإعدادات):</strong><br>
+        • المدير / الشريك أ (ابوادم): <code>1234</code><br>
+        • الشريك ب (ابوبسام): <code>2222</code><br>
+        • موظف / مدخل بيانات: <code>0000</code>
+      </div>
+
+      <button type="button" class="btn btn-secondary btn-block" id="open-setup-from-login" style="margin-top:12px;">
+        ⚙️ إعداد رابط الربط مع Google Sheet
+      </button>
+    </div>
+  </section>
+
+  <!-- واجهة التطبيق الرئيسية -->
+  <div id="app-shell" hidden>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-wrap">
+          <img src="./icon.svg" alt="" class="brand-logo">
+          <div style="min-width:0;">
+            <h1 class="brand-title" id="header-title">البحر الأزرق العقارية</h1>
+            <div class="brand-sub">
+              <span class="sync-dot" id="sync-dot"></span>
+              <span id="header-role-status">متصل بالشيت</span>
+            </div>
+          </div>
+        </div>
+        <div class="header-actions">
+          <button type="button" class="icon-btn" id="btn-sync" aria-label="تحديث ومزامنة البيانات" title="مزامنة الآن">🔄</button>
+          <button type="button" class="icon-btn" id="btn-settings" aria-label="الإعدادات" title="الإعدادات">⚙️</button>
+          <button type="button" class="icon-btn" id="btn-logout" aria-label="تسجيل الخروج" title="خروج">🚪</button>
+        </div>
+      </div>
+    </header>
+
+    <div id="demo-banner" class="demo-banner" hidden>
+      <span>⚠️ <strong>وضع المعاينة التجريبي:</strong> لم يتم ربط رابط Google Sheet بعد.</span>
+      <button type="button" id="btn-connect-now">ربط الشيت الآن</button>
+    </div>
+
+    <main class="app-main">
+      <!-- 1. الرئيسية -->
+      <section id="view-dashboard" class="view-section" aria-label="لوحة التحكم الرئيسية">
+        <div class="kpi-grid" id="dashboard-kpis"></div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">⚡ تسجيل سريع</h2>
+          </div>
+          <div class="quick-grid" id="quick-actions">
+            <button type="button" class="quick-btn" data-quick-type="عمولات"><span class="q-ico">💰</span>عمولات</button>
+            <button type="button" class="quick-btn" data-quick-type="مصاريف"><span class="q-ico">🧾</span>مصاريف</button>
+            <button type="button" class="quick-btn" data-quick-type="اعلانات"><span class="q-ico">📣</span>إعلانات</button>
+            <button type="button" class="quick-btn" data-quick-type="عمولات موظفين"><span class="q-ico">🤝</span>عمولة موظف</button>
+            <button type="button" class="quick-btn" data-quick-type="سلف"><span class="q-ico">💳</span>سلفة</button>
+            <button type="button" class="quick-btn" data-quick-type="مسحوبات"><span class="q-ico">🏦</span>مسحوبات</button>
+          </div>
+        </div>
+
+        <div class="card" id="dashboard-partners-card">
+          <div class="card-header">
+            <h2 class="card-title">📊 ملخص الشركاء (أ / ب)</h2>
+            <div style="display:flex;gap:6px;">
+              <button type="button" class="btn-sm" id="btn-print-partner-b">📄 كشف ب (PDF)</button>
+              <button type="button" class="btn-sm whatsapp" id="btn-wa-partner-b">واتساب ب</button>
+            </div>
+          </div>
+          <div class="table-wrap" id="dashboard-partners-table"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">🕒 أحدث الحركات المسجلة</h2>
+            <button type="button" class="btn-sm" id="btn-view-all-tx">عرض الكل</button>
+          </div>
+          <div class="tx-list" id="recent-tx-list"></div>
+        </div>
+      </section>
+
+      <!-- 2. سجل الحركات الكامل -->
+      <section id="view-ledger" class="view-section" hidden aria-label="سجل الحركات">
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">📒 سجل الحركات اليومية</h2>
+            <span class="badge badge-neutral" id="ledger-count-badge">0 حركة</span>
+          </div>
+          <search>
+            <form id="ledger-filter-form" class="search-bar" onsubmit="return false;">
+              <input type="search" id="filter-search" name="q" placeholder="ابحث في البيان أو التاريخ..." autocorrect="off" spellcheck="false">
+              <select id="filter-type" name="type" aria-label="تصفية حسب نوع المعاملة">
+                <option value="">كل الأنواع</option>
+              </select>
+              <select id="filter-employee" name="employee" aria-label="تصفية حسب الموظف">
+                <option value="">كل الموظفين</option>
+              </select>
+              <select id="filter-partner" name="partner" aria-label="تصفية حسب الشريك">
+                <option value="">كل الشركاء</option>
+                <option value="كلاهما">كلاهما</option>
+                <option value="أ">الشريك أ (ابوادم)</option>
+                <option value="ب">الشريك ب (ابوبسام)</option>
+              </select>
+            </form>
+          </search>
+          <div class="tx-list" id="ledger-tx-list"></div>
+        </div>
+      </section>
+
+      <!-- 3. التقارير والرسوم البيانية -->
+      <section id="view-reports" class="view-section" hidden aria-label="التقارير والتحليلات">
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">📈 حركة التوجيه المحاسبي للصندوق</h2>
+          </div>
+          <div class="kpi-grid" id="reports-cashbox-kpis"></div>
+        </div>
+
+        <div class="charts-grid">
+          <div class="card">
+            <div class="card-header"><h2 class="card-title">أداء الموظفين (تحصيل vs منصرف)</h2></div>
+            <div class="chart-box"><canvas id="chart-emp-perf"></canvas></div>
+          </div>
+          <div class="card">
+            <div class="card-header"><h2 class="card-title">توزيع العمولات المحصلة</h2></div>
+            <div class="chart-box"><canvas id="chart-commissions-pie"></canvas></div>
+          </div>
+          <div class="card">
+            <div class="card-header"><h2 class="card-title">متابعة السلف (مستلم / مسدد / متبقي)</h2></div>
+            <div class="chart-box"><canvas id="chart-loans"></canvas></div>
+          </div>
+          <div class="card">
+            <div class="card-header"><h2 class="card-title">توزيع المصاريف والمنصرفات</h2></div>
+            <div class="chart-box"><canvas id="chart-expenses"></canvas></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. الموظفين والسلف -->
+      <section id="view-employees" class="view-section" hidden aria-label="الموظفون والسلف">
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">💼 ملخص الأداء والمستحقات (ديناميكي لكل الموظفين)</h2>
+            <button type="button" class="btn-sm primary" id="btn-add-employee">+ إضافة موظف</button>
+          </div>
+          <div class="table-wrap" id="employees-perf-table"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">💳 ملخص ومتابعة السلف</h2>
+          </div>
+          <div class="table-wrap" id="employees-loans-table"></div>
+        </div>
+      </section>
+
+      <!-- 5. حساب الشريك أ (محمي للمدير فقط) -->
+      <section id="view-partner-a" class="view-section" hidden aria-label="كشف حساب الشريك أ">
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">🔒 كشف حساب تحليلي وتفصيلي — الشريك أ (ابوادم)</h2>
+            <div style="display:flex;gap:6px;">
+              <button type="button" class="btn-sm primary" id="btn-print-partner-a">📄 تصدير PDF</button>
+              <button type="button" class="btn-sm whatsapp" id="btn-wa-partner-a">مشاركة واتساب</button>
+            </div>
+          </div>
+          <div class="kpi-grid" id="partner-a-kpis"></div>
+          <div class="tx-list" id="partner-a-tx-list"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- زر الإضافة السريع العائم -->
+    <button type="button" class="fab" id="fab-add" aria-label="إضافة حركة مالية جديدة" title="إضافة حركة">+</button>
+
+    <!-- شريط التنقل السفلي -->
+    <nav class="bottom-nav" aria-label="التنقل الرئيسي">
+      <div class="bottom-nav-inner">
+        <button type="button" class="nav-item active" data-view="dashboard">
+          <span class="nav-ico">🏠</span><span>الرئيسية</span>
+        </button>
+        <button type="button" class="nav-item" data-view="ledger">
+          <span class="nav-ico">📒</span><span>السجل</span>
+        </button>
+        <button type="button" class="nav-item" data-view="reports" data-requires="canViewReports">
+          <span class="nav-ico">📊</span><span>التقارير</span>
+        </button>
+        <button type="button" class="nav-item" data-view="employees" data-requires="canViewReports">
+          <span class="nav-ico">👥</span><span>الموظفين</span>
+        </button>
+        <button type="button" class="nav-item" data-view="partner-a" data-requires="canViewPartnerA">
+          <span class="nav-ico">🔒</span><span>الشريك أ</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- نافذة إضافة / تعديل حركة -->
+  <dialog id="tx-dialog" closedby="any" aria-labelledby="tx-dialog-title">
+    <div class="dialog-header">
+      <h1 id="tx-dialog-title">تسجيل حركة مالية جديدة</h1>
+      <button type="button" class="dialog-close" data-close-dialog="tx-dialog" aria-label="إغلاق">✕</button>
+    </div>
+    <div class="dialog-body">
+      <form id="tx-form" novalidate>
+        <input type="hidden" id="tx-row-number" name="rowNumber">
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="tx-amount">المبلغ <span aria-hidden="true">*</span></label>
+            <input type="text" id="tx-amount" name="amount" inputmode="decimal" placeholder="0.00" required enterkeyhint="next">
+          </div>
+          <div class="form-group">
+            <label for="tx-type">نوع المعاملة <span aria-hidden="true">*</span></label>
+            <select id="tx-type" name="type" required></select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="tx-description">البيان / التفاصيل <span aria-hidden="true">*</span></label>
+          <input type="text" id="tx-description" name="description" placeholder="مثال: عمولة تأجير شقة..." required enterkeyhint="next">
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="tx-employee">الموظف (اختياري)</label>
+            <select id="tx-employee" name="employee">
+              <option value="">— بدون موظف —</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="tx-date">التاريخ والوقت</label>
+            <input type="text" id="tx-date" name="date" dir="ltr" placeholder="dd-MM-yyyy HH:mm">
+          </div>
+        </div>
+
+        <fieldset class="radio-group">
+          <legend>الشريك المسؤول <span aria-hidden="true">*</span></legend>
+          <div class="radio-pills">
+            <div class="radio-pill">
+              <input type="radio" id="partner-both" name="partner" value="كلاهما" checked>
+              <label for="partner-both">كلاهما<small>50% / 50%</small></label>
+            </div>
+            <div class="radio-pill">
+              <input type="radio" id="partner-a" name="partner" value="أ">
+              <label for="partner-a">الشريك أ<small>ابوادم 100%</small></label>
+            </div>
+            <div class="radio-pill">
+              <input type="radio" id="partner-b" name="partner" value="ب">
+              <label for="partner-b">الشريك ب<small>ابوبسام 100%</small></label>
+            </div>
+          </div>
+        </fieldset>
+
+        <div class="form-group">
+          <label for="tx-custom-pct">تخصيص نسبة الشريك أ % (اختياري — اتركه فارغاً للنسبة التلقائية)</label>
+          <input type="text" id="tx-custom-pct" name="customPct" inputmode="decimal" placeholder="مثال: 20 لـ 20% لأبوادم و80% لأبوبسام">
+        </div>
+
+        <!-- معاينة الحساب المباشرة قبل الحفظ -->
+        <div class="split-preview" id="tx-live-preview" aria-live="polite">
+          <div>التوجيه<strong id="prev-drcr">مدين (+)</strong></div>
+          <div>نصيب أ (ابوادم)<strong id="prev-share-a">0.00</strong></div>
+          <div>نصيب ب (ابوبسام)<strong id="prev-share-b">0.00</strong></div>
+        </div>
+
+        <div class="dialog-actions">
+          <button type="button" class="btn btn-secondary" data-close-dialog="tx-dialog">إلغاء</button>
+          <button type="submit" class="btn btn-primary" id="tx-submit-btn">حفظ ومزامنة مع الشيت</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- نافذة الإعدادات والربط مع Google Sheet -->
+  <dialog id="settings-dialog" closedby="any" aria-labelledby="settings-dialog-title">
+    <div class="dialog-header">
+      <h1 id="settings-dialog-title">⚙️ الإعدادات والربط مع Google Sheet</h1>
+      <button type="button" class="dialog-close" data-close-dialog="settings-dialog" aria-label="إغلاق">✕</button>
+    </div>
+    <div class="dialog-body">
+      <form id="settings-api-form">
+        <div class="form-group">
+          <label for="settings-api-url">رابط Google Apps Script Web App URL</label>
+          <input
+            type="url"
+            id="settings-api-url"
+            name="apiUrl"
+            dir="ltr"
+            placeholder="https://script.google.com/macros/s/.../exec"
+            autocorrect="off"
+            autocapitalize="none"
+            spellcheck="false"
+          >
+          <small style="color:var(--text-muted);">
+            اتركه فارغاً لاستخدام وضع المعاينة التجريبي. بعد لصق الرابط يتم التزامن الثنائي تلقائياً مع الشيت.
+          </small>
+        </div>
+        <div class="dialog-actions" style="justify-content:flex-start;">
+          <button type="submit" class="btn btn-primary">حفظ الرابط والاتصال</button>
+          <button type="button" class="btn btn-secondary" id="btn-test-api">فحص الاتصال</button>
+        </div>
+      </form>
+
+      <hr style="border:none;border-top:1px solid var(--border-light);margin:18px 0;">
+
+      <div id="admin-pins-section" hidden>
+        <h2 style="font-size:0.98rem;color:var(--brand);margin:0 0 10px;">🔐 تغيير رموز الدخول (PIN)</h2>
+        <form id="settings-pins-form">
+          <div class="form-row">
+            <div class="form-group">
+              <label for="pin-admin">رمز المدير (أ)</label>
+              <input type="text" id="pin-admin" inputmode="numeric" placeholder="4 أرقام+" minlength="4" required>
+            </div>
+            <div class="form-group">
+              <label for="pin-partner-b">رمز الشريك (ب)</label>
+              <input type="text" id="pin-partner-b" inputmode="numeric" placeholder="4 أرقام+" minlength="4" required>
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="pin-staff">رمز الموظف (إدخال فقط)</label>
+            <input type="text" id="pin-staff" inputmode="numeric" placeholder="4 أرقام+" minlength="4" required>
+          </div>
+          <button type="submit" class="btn btn-secondary">تحديث رموز الدخول</button>
+        </form>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- نافذة إضافة موظف جديد -->
+  <dialog id="employee-dialog" closedby="any" aria-labelledby="emp-dialog-title">
+    <div class="dialog-header">
+      <h1 id="emp-dialog-title">إضافة موظف جديد</h1>
+      <button type="button" class="dialog-close" data-close-dialog="employee-dialog" aria-label="إغلاق">✕</button>
+    </div>
+    <div class="dialog-body">
+      <form id="employee-form">
+        <div class="form-group">
+          <label for="new-emp-name">اسم الموظف <span aria-hidden="true">*</span></label>
+          <input type="text" id="new-emp-name" required placeholder="مثال: ابومحمد" autofocus>
+        </div>
+        <div class="dialog-actions">
+          <button type="button" class="btn btn-secondary" data-close-dialog="employee-dialog">إلغاء</button>
+          <button type="submit" class="btn btn-primary">إضافة</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- نافذة تأكيد الحذف -->
+  <dialog id="delete-dialog" aria-labelledby="delete-dialog-title">
+    <div class="dialog-header">
+      <h1 id="delete-dialog-title">تأكيد حذف الحركة</h1>
+      <button type="button" class="dialog-close" data-close-dialog="delete-dialog" aria-label="إغلاق">✕</button>
+    </div>
+    <div class="dialog-body">
+      <p id="delete-dialog-msg" style="margin-top:0;">هل أنت متأكد من حذف هذه الحركة نهائياً من الشيت؟</p>
+      <form method="dialog" class="dialog-actions">
+        <button value="cancel" class="btn btn-secondary" autofocus>إلغاء</button>
+        <button value="confirm" class="btn btn-danger">نعم، احذف الحركة</button>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- منطقة إشعارات الحالة -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <!-- حاوية طباعة PDF لكشوف الحسابات -->
+  <section id="print-statement" aria-hidden="true"></section>
+
+  <script src="./accounting.js"></script>
+  <script src="./demo-data.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
