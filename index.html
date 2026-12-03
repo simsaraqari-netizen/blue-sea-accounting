@@ -424,11 +424,11 @@
       </button>
     </div>
     <div class="dialog-body">
-      <form id="settings-api-form">
+      <form id="settings-api-form" novalidate>
         <div class="form-group">
           <label for="settings-api-url">رابط Google Apps Script Web App URL</label>
           <input
-            type="url"
+            type="text"
             id="settings-api-url"
             name="apiUrl"
             dir="ltr"
@@ -441,9 +441,10 @@
             اتركه فارغاً لوضع المعاينة التجريبي. بعد لصق الرابط يتم التزامن الثنائي تلقائياً مع الشيت.
           </small>
         </div>
-        <div class="dialog-actions" style="justify-content:flex-start;">
+        <div class="dialog-actions" style="justify-content:flex-start;flex-wrap:wrap;">
           <button type="submit" class="btn btn-primary">حفظ الرابط</button>
           <button type="button" class="btn btn-secondary" id="btn-test-api">فحص الاتصال</button>
+          <button type="button" class="btn btn-secondary" id="btn-reset-api">مسح الرابط</button>
         </div>
       </form>
 

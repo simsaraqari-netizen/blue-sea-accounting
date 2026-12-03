@@ -1001,6 +1001,18 @@
       if (state.phone && state.password) await syncData(false);
     });
 
+    // مسح الرابط والعودة للوضع التجريبي
+    const resetApiBtn = $('#btn-reset-api');
+    if (resetApiBtn) {
+      resetApiBtn.addEventListener('click', () => {
+        $('#settings-api-url').value = '';
+        state.apiUrl = '';
+        localStorage.removeItem(STORAGE_KEYS.API_URL);
+        $('#settings-dialog').close();
+        showToast('تم مسح الرابط وتفعيل وضع المعاينة', 'success');
+      });
+    }
+
     // فحص الاتصال بالرابط
     $('#btn-test-api').addEventListener('click', async () => {
       const url = ($('#settings-api-url').value || '').trim();
