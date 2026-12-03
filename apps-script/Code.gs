@@ -31,12 +31,12 @@ const CONFIG = {
   OUTFLOW_TYPES: ['مصاريف', 'اعلانات', 'مسحوبات', 'سلف', 'تسديد مستحقات', 'عمولات موظفين'],
   SETTLEMENT_TYPES: ['مبالغ تحت التسوية', 'تحت التسوية'],
 
-  // رموز الدخول الافتراضية (يمكن تغييرها من إعدادات المدير داخل التطبيق)
-  DEFAULT_PINS: {
-    admin: '65814909',  // المدير / الشريك أ (ابوادم) — صلاحية كاملة + كشف الشريك أ
-    partner_b: '2222',  // الشريك ب (ابوبسام) — عرض التقارير والإضافة والتعديل
-    staff: '0000'       // الموظف / مدخل البيانات — تسجيل الحركات وعرض السجل فقط
-  }
+  // حسابات الدخول الافتراضية (رقم الهاتف + كلمة المرور — قابلة للتعديل من إعدادات المدير داخل التطبيق)
+  DEFAULT_USERS: [
+    { phone: '65814909', password: '65814909', name: 'المدير (ابوادم)', role: 'admin' },
+    { phone: '22222222', password: '2222', name: 'الشريك ب (ابوبسام)', role: 'partner_b' },
+    { phone: '00000000', password: '0000', name: 'موظف إدخال', role: 'staff' }
+  ]
 };
 
 /**
@@ -46,7 +46,7 @@ function doGet(e) {
   return jsonResponse({
     ok: true,
     service: 'البحر الأزرق العقارية API',
-    version: '1.0.0',
+    version: '2.0.0',
     message: 'الربط يعمل بنجاح. استخدم التطبيق للوصول للبيانات.'
   });
 }
@@ -59,25 +59,29 @@ function doPost(e) {
     const raw = (e && e.postData && e.postData.contents) ? e.postData.contents : '{}';
     const body = JSON.parse(raw);
     const action = body.action || '';
-    const pin = String(body.pin || '').trim();
+    const phone = normalizeDigits(body.phone || '');
+    const password = normalizeDigits(body.password || '');
 
-    // التحقق من الصلاحية عبر الـ PIN
-    const role = resolveRole(pin);
-    if (!role) {
-      return jsonResponse({ ok: false, error: 'رمز الدخول (PIN) غير صحيح', code: 'UNAUTHORIZED' });
+    // التحقق من الصلاحية عبر رقم الهاتف وكلمة المرور
+    const user = authenticateUser(phone, password);
+    if (!user) {
+      return jsonResponse({ ok: false, error: 'رقم الهاتف أو كلمة المرور غير صحيحة', code: 'UNAUTHORIZED' });
     }
+    const role = user.role;
 
     switch (action) {
       case 'auth':
         return jsonResponse({
           ok: true,
           role: role,
+          userName: user.name,
+          phone: user.phone,
           permissions: getPermissions(role),
-          roleLabel: getRoleLabel(role)
+          roleLabel: user.name || getRoleLabel(role)
         });
 
       case 'getAll':
-        return jsonResponse(handleGetAll(role));
+        return jsonResponse(handleGetAll(user));
 
       case 'addTransaction':
         return jsonResponse(handleAddTransaction(body.data, role));
@@ -100,11 +104,23 @@ function doPost(e) {
         }
         return jsonResponse(handleAddEmployee(body.name));
 
-      case 'updatePins':
+      case 'getUsers':
         if (role !== 'admin') {
-          return jsonResponse({ ok: false, error: 'تغيير رموز الدخول متاح للمدير فقط' });
+          return jsonResponse({ ok: false, error: 'إدارة المستخدمين متاحة للمدير فقط' });
         }
-        return jsonResponse(handleUpdatePins(body.pins));
+        return jsonResponse({ ok: true, users: getUsers().map(function(u) { return { phone: u.phone, name: u.name, role: u.role }; }) });
+
+      case 'saveUser':
+        if (role !== 'admin') {
+          return jsonResponse({ ok: false, error: 'إدارة المستخدمين متاحة للمدير فقط' });
+        }
+        return jsonResponse(handleSaveUser(body.user));
+
+      case 'deleteUser':
+        if (role !== 'admin') {
+          return jsonResponse({ ok: false, error: 'إدارة المستخدمين متاحة للمدير فقط' });
+        }
+        return jsonResponse(handleDeleteUser(body.targetPhone, user.phone));
 
       default:
         return jsonResponse({ ok: false, error: 'أمر غير معروف: ' + action });
@@ -118,24 +134,36 @@ function doPost(e) {
 }
 
 /* ============================================================================
- * الصلاحيات ورموز الدخول (Script Properties)
+ * الصلاحيات وحسابات الدخول (Script Properties)
  * ============================================================================ */
 
-function getPins() {
-  const props = PropertiesService.getScriptProperties();
-  return {
-    admin: props.getProperty('PIN_ADMIN') || CONFIG.DEFAULT_PINS.admin,
-    partner_b: props.getProperty('PIN_PARTNER_B') || CONFIG.DEFAULT_PINS.partner_b,
-    staff: props.getProperty('PIN_STAFF') || CONFIG.DEFAULT_PINS.staff
-  };
+function normalizeDigits(str) {
+  return String(str || '')
+    .replace(/[٠-٩]/g, function(d) { return String(d.charCodeAt(0) - 1632); })
+    .replace(/[۰-۹]/g, function(d) { return String(d.charCodeAt(0) - 1776); })
+    .replace(/[\s\-()]/g, '')
+    .trim();
 }
 
-function resolveRole(pin) {
-  if (!pin) return null;
-  const pins = getPins();
-  if (pin === pins.admin) return 'admin';
-  if (pin === pins.partner_b) return 'partner_b';
-  if (pin === pins.staff) return 'staff';
+function getUsers() {
+  const raw = PropertiesService.getScriptProperties().getProperty('USERS_JSON');
+  if (raw) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    } catch (e) {}
+  }
+  return CONFIG.DEFAULT_USERS.slice();
+}
+
+function authenticateUser(phone, password) {
+  if (!phone || !password) return null;
+  const users = getUsers();
+  for (let i = 0; i < users.length; i++) {
+    if (normalizeDigits(users[i].phone) === phone && normalizeDigits(users[i].password) === password) {
+      return users[i];
+    }
+  }
   return null;
 }
 
@@ -156,34 +184,53 @@ function getPermissions(role) {
   };
 }
 
-function handleUpdatePins(newPins) {
-  if (!newPins || typeof newPins !== 'object') {
-    return { ok: false, error: 'بيانات رموز الدخول غير صالحة' };
-  }
-  const props = PropertiesService.getScriptProperties();
-  const current = getPins();
-  const admin = String(newPins.admin || current.admin).trim();
-  const partner_b = String(newPins.partner_b || current.partner_b).trim();
-  const staff = String(newPins.staff || current.staff).trim();
+function handleSaveUser(u) {
+  if (!u || typeof u !== 'object') return { ok: false, error: 'بيانات المستخدم غير صالحة' };
+  const phone = normalizeDigits(u.phone);
+  const password = normalizeDigits(u.password);
+  const name = String(u.name || '').trim();
+  const role = String(u.role || 'staff').trim();
 
-  if (admin.length < 4 || partner_b.length < 4 || staff.length < 4) {
-    return { ok: false, error: 'يجب أن يكون كل رمز مكوناً من 4 أرقام أو أحرف على الأقل' };
-  }
-  if (admin === partner_b || admin === staff || partner_b === staff) {
-    return { ok: false, error: 'يجب أن تكون رموز الصلاحيات الثلاثة مختلفة عن بعضها' };
-  }
+  if (phone.length < 4) return { ok: false, error: 'رقم الهاتف غير صالح' };
+  if (password.length < 4) return { ok: false, error: 'كلمة المرور يجب أن تكون 4 أحرف/أرقام على الأقل' };
+  if (['admin', 'partner_b', 'staff'].indexOf(role) === -1) return { ok: false, error: 'الصلاحية غير معروفة' };
 
-  props.setProperty('PIN_ADMIN', admin);
-  props.setProperty('PIN_PARTNER_B', partner_b);
-  props.setProperty('PIN_STAFF', staff);
-  return { ok: true, message: 'تم تحديث رموز الدخول بنجاح' };
+  const users = getUsers();
+  let updated = false;
+  for (let i = 0; i < users.length; i++) {
+    if (normalizeDigits(users[i].phone) === phone) {
+      users[i] = { phone: phone, password: password, name: name || users[i].name, role: role };
+      updated = true;
+      break;
+    }
+  }
+  if (!updated) {
+    users.push({ phone: phone, password: password, name: name || getRoleLabel(role), role: role });
+  }
+  PropertiesService.getScriptProperties().setProperty('USERS_JSON', JSON.stringify(users));
+  return { ok: true, message: updated ? 'تم تحديث بيانات المستخدم بنجاح' : 'تمت إضافة المستخدم بنجاح' };
+}
+
+function handleDeleteUser(targetPhone, currentPhone) {
+  const clean = normalizeDigits(targetPhone);
+  if (!clean) return { ok: false, error: 'رقم الهاتف غير صالح' };
+  if (clean === normalizeDigits(currentPhone)) {
+    return { ok: false, error: 'لا يمكنك حذف حسابك النشط حالياً' };
+  }
+  const users = getUsers().filter(function(u) { return normalizeDigits(u.phone) !== clean; });
+  if (!users.some(function(u) { return u.role === 'admin'; })) {
+    return { ok: false, error: 'يجب الإبقاء على حساب مدير واحد على الأقل' };
+  }
+  PropertiesService.getScriptProperties().setProperty('USERS_JSON', JSON.stringify(users));
+  return { ok: true, message: 'تم حذف المستخدم بنجاح' };
 }
 
 /* ============================================================================
  * قراءة جميع البيانات من الشيت
  * ============================================================================ */
 
-function handleGetAll(role) {
+function handleGetAll(user) {
+  const role = user.role;
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const sheet = ss.getSheetByName(CONFIG.MAIN_SHEET);
   if (!sheet) {
@@ -264,7 +311,7 @@ function handleGetAll(role) {
     spreadsheetTitle: ss.getName(),
     syncedAt: formatDateNow(),
     role: role,
-    roleLabel: getRoleLabel(role),
+    roleLabel: user.name || getRoleLabel(role),
     permissions: getPermissions(role),
     openingBalance: {
       cashbox: openingCashbox,

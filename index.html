@@ -27,14 +27,29 @@
 
       <form id="login-form" novalidate>
         <div class="form-group" style="text-align:start;">
-          <label for="login-pin">رمز الدخول (PIN)</label>
+          <label for="login-phone">رقم الهاتف</label>
           <input
-            id="login-pin"
-            name="pin"
+            id="login-phone"
+            name="phone"
+            type="tel"
+            inputmode="tel"
+            dir="ltr"
+            autocomplete="username"
+            autocorrect="off"
+            spellcheck="false"
+            placeholder="أدخل رقم الهاتف"
+            required
+            enterkeyhint="next"
+          >
+        </div>
+        <div class="form-group" style="text-align:start;">
+          <label for="login-password">كلمة المرور</label>
+          <input
+            id="login-password"
+            name="password"
             type="password"
-            inputmode="numeric"
             autocomplete="current-password"
-            placeholder="أدخل رمز الدخول"
+            placeholder="أدخل كلمة المرور"
             required
             minlength="4"
             enterkeyhint="done"
@@ -358,24 +373,35 @@
 
       <hr style="border:none;border-top:1px solid var(--border);margin:18px 0;">
 
-      <div id="admin-pins-section" hidden>
-        <h2 style="font-size:0.94rem;color:var(--text);margin:0 0 10px;">تغيير رموز الدخول (PIN)</h2>
-        <form id="settings-pins-form">
+      <div id="admin-users-section" hidden>
+        <h2 style="font-size:0.94rem;color:var(--text);margin:0 0 10px;">إدارة حسابات الدخول (الهاتف وكلمة المرور)</h2>
+        <div id="users-list" style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px;"></div>
+        <form id="settings-user-form">
           <div class="form-row">
             <div class="form-group">
-              <label for="pin-admin">رمز المدير (أ)</label>
-              <input type="text" id="pin-admin" inputmode="numeric" placeholder="4 أرقام+" minlength="4" required>
+              <label for="user-name">الاسم</label>
+              <input type="text" id="user-name" placeholder="مثال: ابوبسام" required>
             </div>
             <div class="form-group">
-              <label for="pin-partner-b">رمز الشريك (ب)</label>
-              <input type="text" id="pin-partner-b" inputmode="numeric" placeholder="4 أرقام+" minlength="4" required>
+              <label for="user-role">الصلاحية</label>
+              <select id="user-role">
+                <option value="staff">موظف (إدخال فقط)</option>
+                <option value="partner_b">الشريك ب (تقارير وتعديل)</option>
+                <option value="admin">مدير (صلاحية كاملة)</option>
+              </select>
             </div>
           </div>
-          <div class="form-group">
-            <label for="pin-staff">رمز الموظف (إدخال فقط)</label>
-            <input type="text" id="pin-staff" inputmode="numeric" placeholder="4 أرقام+" minlength="4" required>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="user-phone">رقم الهاتف</label>
+              <input type="tel" id="user-phone" inputmode="tel" dir="ltr" placeholder="مثال: 65814909" required>
+            </div>
+            <div class="form-group">
+              <label for="user-password">كلمة المرور</label>
+              <input type="text" id="user-password" placeholder="4 أحرف/أرقام+" minlength="4" required>
+            </div>
           </div>
-          <button type="submit" class="btn btn-secondary">تحديث رموز الدخول</button>
+          <button type="submit" class="btn btn-secondary">حفظ / إضافة مستخدم</button>
         </form>
       </div>
     </div>

@@ -5,15 +5,21 @@
   const Engine = window.AccountingEngine;
   const STORAGE_KEYS = {
     API_URL: 'bs_api_url_v1',
-    SESSION_PIN: 'bs_session_pin_v1',
+    SESSION_AUTH: 'bs_session_auth_v2',
     DEMO_TX: 'bs_demo_tx_v1',
     DEMO_EMPS: 'bs_demo_emps_v1',
-    DEMO_PINS: 'bs_demo_pins_v2'
+    DEMO_USERS: 'bs_demo_users_v1'
   };
+
+  const savedSession = (() => {
+    try { return JSON.parse(sessionStorage.getItem(STORAGE_KEYS.SESSION_AUTH) || 'null') || {}; }
+    catch { return {}; }
+  })();
 
   const state = {
     apiUrl: localStorage.getItem(STORAGE_KEYS.API_URL) || '',
-    pin: sessionStorage.getItem(STORAGE_KEYS.SESSION_PIN) || '',
+    phone: savedSession.phone || '',
+    password: savedSession.password || '',
     role: null,
     roleLabel: '',
     permissions: {},
@@ -28,6 +34,14 @@
     pendingDeleteRow: null,
     charts: {}
   };
+
+  function normalizeDigits(str) {
+    return String(str || '')
+      .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
+      .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776))
+      .replace(/[\s\-()]/g, '')
+      .trim();
+  }
 
   /* ===================== أدوات مساعدة ===================== */
   const $ = (sel) => document.querySelector(sel);
@@ -56,12 +70,16 @@
   }
 
   /* ===================== طبقة الاتصال (Live vs Demo) ===================== */
-  function getDemoPins() {
+  function getDemoUsers() {
     try {
-      const saved = JSON.parse(localStorage.getItem(STORAGE_KEYS.DEMO_PINS) || 'null');
-      if (saved && saved.admin && saved.partner_b && saved.staff) return saved;
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEYS.DEMO_USERS) || 'null');
+      if (Array.isArray(saved) && saved.length) return saved;
     } catch {}
-    return { admin: '65814909', partner_b: '2222', staff: '0000' };
+    return [
+      { phone: '65814909', password: '65814909', name: 'المدير (ابوادم)', role: 'admin' },
+      { phone: '22222222', password: '2222', name: 'الشريك ب (ابوبسام)', role: 'partner_b' },
+      { phone: '00000000', password: '0000', name: 'موظف إدخال', role: 'staff' }
+    ];
   }
 
   function getDemoStore() {
@@ -80,12 +98,10 @@
     return { txs, emps };
   }
 
-  function resolveDemoRole(pin) {
-    const pins = getDemoPins();
-    if (pin === pins.admin) return 'admin';
-    if (pin === pins.partner_b) return 'partner_b';
-    if (pin === pins.staff) return 'staff';
-    return null;
+  function authenticateDemoUser(phone, password) {
+    const p = normalizeDigits(phone);
+    const pw = normalizeDigits(password);
+    return getDemoUsers().find((u) => normalizeDigits(u.phone) === p && normalizeDigits(u.password) === pw) || null;
   }
 
   function roleMeta(role) {
@@ -112,7 +128,7 @@
     const res = await fetch(state.apiUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ action, pin: state.pin, ...payload })
+      body: JSON.stringify({ action, phone: state.phone, password: state.password, ...payload })
     });
     if (!res.ok) throw new Error('فشل الاتصال بخادم Google Sheets (' + res.status + ')');
     const json = await res.json();
@@ -121,13 +137,14 @@
   }
 
   async function demoApiCall(action, payload = {}) {
-    const role = resolveDemoRole(payload.pinOverride || state.pin);
-    if (!role) throw new Error('رمز الدخول (PIN) غير صحيح');
+    const user = authenticateDemoUser(state.phone, state.password);
+    if (!user) throw new Error('رقم الهاتف أو كلمة المرور غير صحيحة');
+    const role = user.role;
     const meta = roleMeta(role);
     const store = getDemoStore();
 
     if (action === 'auth') {
-      return { ok: true, role, ...meta };
+      return { ok: true, role, userName: user.name, phone: user.phone, roleLabel: user.name || meta.roleLabel, permissions: meta.permissions };
     }
     if (action === 'getAll') {
       return {
@@ -135,7 +152,8 @@
         spreadsheetTitle: window.DEMO_DATA.spreadsheetTitle,
         syncedAt: Engine.formatNow(),
         role,
-        ...meta,
+        roleLabel: user.name || meta.roleLabel,
+        permissions: meta.permissions,
         openingBalance: window.DEMO_DATA.openingBalance,
         employees: store.emps,
         transactions: store.txs
@@ -196,13 +214,28 @@
       }
       return { ok: true, name, message: 'تمت إضافة الموظف' };
     }
-    if (action === 'updatePins') {
-      const p = payload.pins;
-      if (!p || p.admin.length < 4 || p.partner_b.length < 4 || p.staff.length < 4) {
-        throw new Error('يجب أن يكون كل رمز 4 أرقام/أحرف على الأقل');
-      }
-      localStorage.setItem(STORAGE_KEYS.DEMO_PINS, JSON.stringify(p));
-      return { ok: true, message: 'تم تحديث الرموز في وضع المعاينة' };
+    if (action === 'getUsers') {
+      return { ok: true, users: getDemoUsers().map(({ phone, name, role: r }) => ({ phone, name, role: r })) };
+    }
+    if (action === 'saveUser') {
+      const u = payload.user || {};
+      const phone = normalizeDigits(u.phone);
+      const password = normalizeDigits(u.password);
+      if (phone.length < 4 || password.length < 4) throw new Error('رقم الهاتف وكلمة المرور يجب أن يكونا 4 أرقام/أحرف على الأقل');
+      const users = getDemoUsers();
+      const idx = users.findIndex((x) => normalizeDigits(x.phone) === phone);
+      if (idx >= 0) users[idx] = { phone, password, name: u.name || users[idx].name, role: u.role || 'staff' };
+      else users.push({ phone, password, name: u.name || phone, role: u.role || 'staff' });
+      localStorage.setItem(STORAGE_KEYS.DEMO_USERS, JSON.stringify(users));
+      return { ok: true, message: 'تم حفظ بيانات المستخدم بنجاح' };
+    }
+    if (action === 'deleteUser') {
+      const target = normalizeDigits(payload.targetPhone);
+      if (target === normalizeDigits(state.phone)) throw new Error('لا يمكنك حذف حسابك النشط حالياً');
+      const users = getDemoUsers().filter((x) => normalizeDigits(x.phone) !== target);
+      if (!users.some((x) => x.role === 'admin')) throw new Error('يجب الإبقاء على حساب مدير واحد على الأقل');
+      localStorage.setItem(STORAGE_KEYS.DEMO_USERS, JSON.stringify(users));
+      return { ok: true, message: 'تم حذف المستخدم بنجاح' };
     }
     throw new Error('أمر غير معروف');
   }
@@ -248,7 +281,7 @@
     });
 
     $('#dashboard-partners-card').hidden = !state.permissions.canViewReports;
-    $('#admin-pins-section').hidden = !state.permissions.canManageSettings;
+    $('#admin-users-section').hidden = !state.permissions.canManageSettings;
     $('#btn-add-employee').hidden = !state.permissions.canEdit;
   }
 
@@ -850,37 +883,64 @@
       });
     });
 
-    // تسجيل الدخول
+    // تسجيل الدخول برقم الهاتف وكلمة المرور
     $('#login-form').addEventListener('submit', async (e) => {
       e.preventDefault();
-      const pin = ($('#login-pin').value || '').trim();
+      const phone = normalizeDigits($('#login-phone').value);
+      const password = normalizeDigits($('#login-password').value);
       const errEl = $('#login-error');
       errEl.textContent = '';
-      if (!pin) { errEl.textContent = 'يرجى إدخال رمز الدخول'; return; }
+      if (!phone || !password) { errEl.textContent = 'يرجى إدخال رقم الهاتف وكلمة المرور'; return; }
 
       const btn = $('#login-submit-btn');
       btn.disabled = true;
       btn.textContent = 'جارٍ التحقق...';
       try {
-        state.pin = pin;
+        state.phone = phone;
+        state.password = password;
         await apiCall('auth');
-        sessionStorage.setItem(STORAGE_KEYS.SESSION_PIN, pin);
+        sessionStorage.setItem(STORAGE_KEYS.SESSION_AUTH, JSON.stringify({ phone, password }));
         $('#login-screen').hidden = true;
         $('#app-shell').hidden = false;
         await syncData(true);
       } catch (err) {
-        state.pin = '';
-        errEl.textContent = err.message || 'رمز الدخول غير صحيح';
+        state.phone = '';
+        state.password = '';
+        errEl.textContent = err.message || 'رقم الهاتف أو كلمة المرور غير صحيحة';
       } finally {
         btn.disabled = false;
         btn.textContent = 'دخول للنظام';
       }
     });
 
+    async function loadUsersList() {
+      if (!state.permissions.canManageSettings) return;
+      const listEl = $('#users-list');
+      try {
+        const res = await apiCall('getUsers');
+        const roleNames = { admin: 'مدير', partner_b: 'الشريك ب', staff: 'موظف' };
+        listEl.innerHTML = (res.users || []).map((u) => `
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;font-size:0.82rem;">
+            <div>
+              <strong>${esc(u.name)}</strong>
+              <span class="badge" style="margin-inline-start:6px;">${esc(roleNames[u.role] || u.role)}</span>
+              <div style="color:var(--text-muted);direction:ltr;text-align:start;">${esc(u.phone)}</div>
+            </div>
+            ${normalizeDigits(u.phone) !== normalizeDigits(state.phone)
+              ? `<button type="button" class="btn-sm danger" data-delete-user="${esc(u.phone)}">حذف</button>`
+              : '<span class="badge">الحالي</span>'}
+          </div>
+        `).join('');
+      } catch {
+        listEl.innerHTML = '';
+      }
+    }
+
     // فتح الإعدادات من شاشة الدخول أو الشريط العلوي
     const openSettings = () => {
       $('#settings-api-url').value = state.apiUrl;
       $('#settings-dialog').showModal();
+      loadUsersList();
     };
     $('#open-setup-from-login').addEventListener('click', openSettings);
     $('#btn-settings').addEventListener('click', openSettings);
@@ -896,7 +956,7 @@
 
       $('#settings-dialog').close();
       showToast(url ? 'تم حفظ رابط Google Sheet بنجاح' : 'تم التبديل لوضع المعاينة التجريبي', 'success');
-      if (state.pin) await syncData(false);
+      if (state.phone && state.password) await syncData(false);
     });
 
     // فحص الاتصال بالرابط
@@ -913,20 +973,36 @@
       }
     });
 
-    // تحديث رموز PIN (للمدير)
-    $('#settings-pins-form').addEventListener('submit', async (e) => {
+    // حفظ أو إضافة مستخدم (للمدير)
+    $('#settings-user-form').addEventListener('submit', async (e) => {
       e.preventDefault();
-      const pins = {
-        admin: $('#pin-admin').value.trim(),
-        partner_b: $('#pin-partner-b').value.trim(),
-        staff: $('#pin-staff').value.trim()
+      const user = {
+        name: $('#user-name').value.trim(),
+        role: $('#user-role').value,
+        phone: normalizeDigits($('#user-phone').value),
+        password: normalizeDigits($('#user-password').value)
       };
       try {
-        const res = await apiCall('updatePins', { pins });
-        state.pin = pins.admin;
-        sessionStorage.setItem(STORAGE_KEYS.SESSION_PIN, pins.admin);
-        showToast(res.message || 'تم تحديث رموز الدخول', 'success');
-        $('#settings-pins-form').reset();
+        const res = await apiCall('saveUser', { user });
+        if (user.phone === normalizeDigits(state.phone)) {
+          state.password = user.password;
+          sessionStorage.setItem(STORAGE_KEYS.SESSION_AUTH, JSON.stringify({ phone: state.phone, password: state.password }));
+        }
+        showToast(res.message || 'تم حفظ المستخدم', 'success');
+        $('#settings-user-form').reset();
+        await loadUsersList();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
+
+    $('#users-list').addEventListener('click', async (e) => {
+      const delBtn = e.target.closest('[data-delete-user]');
+      if (!delBtn) return;
+      try {
+        const res = await apiCall('deleteUser', { targetPhone: delBtn.dataset.deleteUser });
+        showToast(res.message || 'تم حذف المستخدم', 'success');
+        await loadUsersList();
       } catch (err) {
         showToast(err.message, 'error');
       }
@@ -935,9 +1011,11 @@
     // مزامنة وخروج
     $('#btn-sync').addEventListener('click', () => syncData(false));
     $('#btn-logout').addEventListener('click', () => {
-      sessionStorage.removeItem(STORAGE_KEYS.SESSION_PIN);
-      state.pin = '';
-      $('#login-pin').value = '';
+      sessionStorage.removeItem(STORAGE_KEYS.SESSION_AUTH);
+      state.phone = '';
+      state.password = '';
+      $('#login-phone').value = '';
+      $('#login-password').value = '';
       $('#app-shell').hidden = true;
       $('#login-screen').hidden = false;
     });
@@ -1091,7 +1169,7 @@
       navigator.serviceWorker.register('./sw.js').catch(() => {});
     }
 
-    if (state.pin) {
+    if (state.phone && state.password) {
       try {
         await apiCall('auth');
         $('#login-screen').hidden = true;
@@ -1099,8 +1177,9 @@
         await syncData(true);
         return;
       } catch {
-        sessionStorage.removeItem(STORAGE_KEYS.SESSION_PIN);
-        state.pin = '';
+        sessionStorage.removeItem(STORAGE_KEYS.SESSION_AUTH);
+        state.phone = '';
+        state.password = '';
       }
     }
     $('#login-screen').hidden = false;
