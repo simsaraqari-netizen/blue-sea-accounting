@@ -815,9 +815,17 @@
     let pctA = Engine.getDefaultPartnerAPct(partner);
     if (customStr !== '') {
       const num = parseFloat(customStr);
-      if (!isNaN(num) && num >= 0 && num <= 100) pctA = num > 1 ? num / 100 : (num === 1 && customStr === '1' ? 0.01 : num);
       if (!isNaN(num) && num >= 0 && num <= 100) pctA = num / 100;
     }
+
+    const pctADisp = Math.round(pctA * 1000) / 10;
+    const pctBDisp = Math.round((100 - pctADisp) * 10) / 10;
+    const bPctEl = $('#tx-partner-b-pct');
+    if (bPctEl) bPctEl.value = `${pctBDisp}%`;
+    const lblA = $('#prev-label-a');
+    const lblB = $('#prev-label-b');
+    if (lblA) lblA.textContent = `نصيب أ (${pctADisp}%)`;
+    if (lblB) lblB.textContent = `نصيب ب (${pctBDisp}%)`;
 
     const drCr = Engine.getDrCr(type);
     $('#prev-drcr').textContent = drCr === 'مدين' ? 'مدين (+ وارد)' : (drCr === 'دائن' ? 'دائن (- منصرف)' : 'تحت التسوية');
