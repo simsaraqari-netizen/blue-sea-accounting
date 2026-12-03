@@ -253,7 +253,7 @@ window.AccountingEngine = (() => {
    */
   function buildWhatsAppStatement(title, summaryLines, transactions) {
     const lines = [
-      `*البحر الأزرق العقارية*`,
+      `*المحاسب العقاري*`,
       `📋 *${title}*`,
       `🗓️ تاريخ الكشف: ${formatNow()}`,
       `━━━━━━━━━━━━━━━`,

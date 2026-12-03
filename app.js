@@ -540,9 +540,9 @@
       data: {
         labels: activeEmps.map((e) => e.name),
         datasets: [
-          { label: 'التحصيل', data: activeEmps.map((e) => e.commissionsCollected), backgroundColor: '#0E6BA8' },
-          { label: 'المنصرف', data: activeEmps.map((e) => e.totalOut), backgroundColor: '#F59E0B' },
-          { label: 'صافي المساهمة', data: activeEmps.map((e) => e.netContribution), backgroundColor: '#10B981' }
+          { label: 'التحصيل', data: activeEmps.map((e) => e.commissionsCollected), backgroundColor: '#F59E0B' },
+          { label: 'المنصرف', data: activeEmps.map((e) => e.totalOut), backgroundColor: '#78716C' },
+          { label: 'صافي المساهمة', data: activeEmps.map((e) => e.netContribution), backgroundColor: '#B45309' }
         ]
       },
       options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
@@ -555,7 +555,7 @@
         labels: commEmps.map((e) => e.name),
         datasets: [{
           data: commEmps.map((e) => e.commissionsCollected),
-          backgroundColor: ['#0B3B60', '#0E6BA8', '#38BDF8', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6', '#EC4899']
+          backgroundColor: ['#F59E0B', '#D97706', '#B45309', '#FBBF24', '#92400E', '#FDE047', '#78716C', '#44403C']
         }]
       },
       options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
@@ -566,9 +566,9 @@
       data: {
         labels: loanEmps.length ? loanEmps.map((e) => e.name) : ['لا توجد سلف'],
         datasets: [
-          { label: 'المستلم', data: loanEmps.map((e) => e.loansTaken), backgroundColor: '#EC4899' },
-          { label: 'المسدد', data: loanEmps.map((e) => e.loansRepaid), backgroundColor: '#10B981' },
-          { label: 'المتبقي', data: loanEmps.map((e) => e.loansRemaining), backgroundColor: '#EF4444' }
+          { label: 'المستلم', data: loanEmps.map((e) => e.loansTaken), backgroundColor: '#FBBF24' },
+          { label: 'المسدد', data: loanEmps.map((e) => e.loansRepaid), backgroundColor: '#059669' },
+          { label: 'المتبقي', data: loanEmps.map((e) => e.loansRemaining), backgroundColor: '#B45309' }
         ]
       },
       options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
@@ -582,7 +582,7 @@
         datasets: [{
           label: 'المبلغ',
           data: expTypes.map((t) => a.byType[t] || 0),
-          backgroundColor: ['#EF4444', '#F97316', '#F59E0B', '#8B5CF6', '#EC4899']
+          backgroundColor: ['#F59E0B', '#D97706', '#B45309', '#92400E', '#78716C']
         }]
       },
       options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
