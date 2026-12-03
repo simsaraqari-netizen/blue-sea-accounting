@@ -5,14 +5,14 @@
   const Engine = window.AccountingEngine;
   const STORAGE_KEYS = {
     API_URL: 'bs_api_url_v1',
-    SESSION_AUTH: 'bs_session_auth_v2',
+    SESSION_AUTH: 'bs_saved_session_v1',
     DEMO_TX: 'bs_demo_tx_v1',
     DEMO_EMPS: 'bs_demo_emps_v1',
     DEMO_USERS: 'bs_demo_users_v1'
   };
 
   const savedSession = (() => {
-    try { return JSON.parse(sessionStorage.getItem(STORAGE_KEYS.SESSION_AUTH) || 'null') || {}; }
+    try { return JSON.parse(localStorage.getItem(STORAGE_KEYS.SESSION_AUTH) || 'null') || {}; }
     catch { return {}; }
   })();
 
@@ -952,7 +952,7 @@
         state.phone = phone;
         state.password = password;
         await apiCall('auth');
-        sessionStorage.setItem(STORAGE_KEYS.SESSION_AUTH, JSON.stringify({ phone, password }));
+        localStorage.setItem(STORAGE_KEYS.SESSION_AUTH, JSON.stringify({ phone, password }));
         $('#login-screen').hidden = true;
         $('#app-shell').hidden = false;
         await syncData(true);
@@ -1055,7 +1055,7 @@
         const res = await apiCall('saveUser', { user });
         if (user.phone === normalizeDigits(state.phone)) {
           state.password = user.password;
-          sessionStorage.setItem(STORAGE_KEYS.SESSION_AUTH, JSON.stringify({ phone: state.phone, password: state.password }));
+          localStorage.setItem(STORAGE_KEYS.SESSION_AUTH, JSON.stringify({ phone: state.phone, password: state.password }));
         }
         showToast(res.message || 'تم حفظ المستخدم', 'success');
         $('#settings-user-form').reset();
@@ -1096,7 +1096,7 @@
       });
     });
     $('#btn-logout').addEventListener('click', () => {
-      sessionStorage.removeItem(STORAGE_KEYS.SESSION_AUTH);
+      localStorage.removeItem(STORAGE_KEYS.SESSION_AUTH);
       state.phone = '';
       state.password = '';
       $('#login-phone').value = '';
@@ -1357,14 +1357,13 @@
     }
 
     if (state.phone && state.password) {
+      $('#login-screen').hidden = true;
+      $('#app-shell').hidden = false;
       try {
-        await apiCall('auth');
-        $('#login-screen').hidden = true;
-        $('#app-shell').hidden = false;
         await syncData(true);
         return;
       } catch {
-        sessionStorage.removeItem(STORAGE_KEYS.SESSION_AUTH);
+        localStorage.removeItem(STORAGE_KEYS.SESSION_AUTH);
         state.phone = '';
         state.password = '';
       }
