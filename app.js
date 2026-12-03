@@ -1113,20 +1113,25 @@
       $(sel).addEventListener('change', renderLedger);
     });
 
-    // معاينة النموذج المباشرة + أزرار النسبة السريعة
-    ['#tx-amount', '#tx-type', '#tx-custom-pct'].forEach((sel) => {
-      $(sel).addEventListener('input', updateLivePreview);
-      $(sel).addEventListener('change', updateLivePreview);
+    // معاينة النموذج المباشرة + التزامن الذكي بين نسبة أ ونسبة ب والشريك
+    ['#tx-amount', '#tx-type'].forEach((sel) => {
+      $(sel).addEventListener('input', () => updateLivePreview('init'));
+      $(sel).addEventListener('change', () => updateLivePreview('init'));
     });
+    $('#tx-custom-pct').addEventListener('input', () => updateLivePreview('a'));
+    $('#tx-custom-pct').addEventListener('change', () => updateLivePreview('a'));
+    $('#tx-partner-b-pct').addEventListener('input', () => updateLivePreview('b'));
+    $('#tx-partner-b-pct').addEventListener('change', () => updateLivePreview('b'));
+
     $$('input[name="partner"]').forEach((r) => r.addEventListener('change', () => {
       const defPct = Math.round(Engine.getDefaultPartnerAPct(r.value) * 100);
       $('#tx-custom-pct').value = String(defPct);
-      updateLivePreview('init');
+      updateLivePreview('radio');
     }));
     $$('[data-pct-preset]').forEach((btn) => {
       btn.addEventListener('click', () => {
         $('#tx-custom-pct').value = btn.dataset.pctPreset;
-        updateLivePreview('init');
+        updateLivePreview('a');
       });
     });
 
