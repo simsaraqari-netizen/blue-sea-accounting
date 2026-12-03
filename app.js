@@ -758,23 +758,60 @@
   }
 
   /* ===================== نافذة إضافة / تعديل حركة ===================== */
-  function updateLivePreview() {
+  function syncPartnerRadioFromPct(pctADisp) {
+    let targetPartner = 'كلاهما';
+    if (pctADisp >= 100) targetPartner = 'أ';
+    else if (pctADisp <= 0) targetPartner = 'ب';
+    const rad = document.querySelector(`input[name="partner"][value="${CSS.escape(targetPartner)}"]`);
+    if (rad) rad.checked = true;
+  }
+
+  function updateLivePreview(source = 'a') {
     const amount = parseFloat(normalizeDigits($('#tx-amount').value || '0').replace(/,/g, '')) || 0;
     const type = $('#tx-type').value;
     const partnerRadio = document.querySelector('input[name="partner"]:checked');
     const partner = partnerRadio ? partnerRadio.value : 'كلاهما';
-    const customStr = normalizeDigits($('#tx-custom-pct').value || '');
 
-    let pctA = Engine.getDefaultPartnerAPct(partner);
-    if (customStr !== '') {
-      const num = parseFloat(customStr);
-      if (!isNaN(num) && num >= 0 && num <= 100) pctA = num / 100;
+    const aInput = $('#tx-custom-pct');
+    const bInput = $('#tx-partner-b-pct');
+    let pctADisp = Math.round(Engine.getDefaultPartnerAPct(partner) * 100);
+
+    if (source === 'b') {
+      const rawB = normalizeDigits(bInput.value || '');
+      if (rawB !== '') {
+        let numB = parseFloat(rawB);
+        if (!isNaN(numB)) {
+          numB = Math.max(0, Math.min(100, numB));
+          pctADisp = Math.round((100 - numB) * 10) / 10;
+          aInput.value = String(pctADisp);
+          syncPartnerRadioFromPct(pctADisp);
+        }
+      }
+    } else if (source === 'a') {
+      const rawA = normalizeDigits(aInput.value || '');
+      if (rawA !== '') {
+        let numA = parseFloat(rawA);
+        if (!isNaN(numA)) {
+          numA = Math.max(0, Math.min(100, numA));
+          pctADisp = Math.round(numA * 10) / 10;
+          const pctBDisp = Math.round((100 - pctADisp) * 10) / 10;
+          bInput.value = String(pctBDisp);
+          syncPartnerRadioFromPct(pctADisp);
+        }
+      }
+    } else {
+      // source === 'radio' أو 'init'
+      const rawA = normalizeDigits(aInput.value || '');
+      if (rawA !== '' && !isNaN(parseFloat(rawA))) {
+        pctADisp = Math.max(0, Math.min(100, Math.round(parseFloat(rawA) * 10) / 10));
+      }
+      const pctBDisp = Math.round((100 - pctADisp) * 10) / 10;
+      aInput.value = String(pctADisp);
+      bInput.value = String(pctBDisp);
     }
 
-    const pctADisp = Math.round(pctA * 1000) / 10;
+    const pctA = pctADisp / 100;
     const pctBDisp = Math.round((100 - pctADisp) * 10) / 10;
-    const bPctEl = $('#tx-partner-b-pct');
-    if (bPctEl) bPctEl.value = `${pctBDisp}%`;
     const lblA = $('#prev-label-a');
     const lblB = $('#prev-label-b');
     if (lblA) lblA.textContent = `نصيب أ (${pctADisp}%)`;
@@ -813,7 +850,7 @@
       if (prefillType) $('#tx-type').value = prefillType;
     }
 
-    updateLivePreview();
+    updateLivePreview('init');
     $('#tx-dialog').showModal();
     $('#tx-amount').focus();
   }
@@ -1084,12 +1121,12 @@
     $$('input[name="partner"]').forEach((r) => r.addEventListener('change', () => {
       const defPct = Math.round(Engine.getDefaultPartnerAPct(r.value) * 100);
       $('#tx-custom-pct').value = String(defPct);
-      updateLivePreview();
+      updateLivePreview('init');
     }));
     $$('[data-pct-preset]').forEach((btn) => {
       btn.addEventListener('click', () => {
         $('#tx-custom-pct').value = btn.dataset.pctPreset;
-        updateLivePreview();
+        updateLivePreview('init');
       });
     });
 
