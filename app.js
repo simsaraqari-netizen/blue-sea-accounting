@@ -16,12 +16,13 @@
     catch { return {}; }
   })();
 
+  const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbzTNNBmTnZlRMv2EuQphSH-xbb4DLX619BE2QxJ1Tg32feV6pbHfi8NJfwU8SbbLpHc/exec';
   const rawSavedUrl = localStorage.getItem(STORAGE_KEYS.API_URL) || '';
   const validSavedUrl = rawSavedUrl.startsWith('https://script.google.com/macros/s/') ? rawSavedUrl : '';
   if (rawSavedUrl && !validSavedUrl) localStorage.removeItem(STORAGE_KEYS.API_URL);
 
   const state = {
-    apiUrl: validSavedUrl,
+    apiUrl: validSavedUrl || DEFAULT_API_URL,
     phone: savedSession.phone || '',
     password: savedSession.password || '',
     role: null,
