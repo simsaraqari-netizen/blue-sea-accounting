@@ -806,16 +806,17 @@
 
   /* ===================== نافذة إضافة / تعديل حركة ===================== */
   function updateLivePreview() {
-    const amount = parseFloat(($('#tx-amount').value || '0').replace(/,/g, '')) || 0;
+    const amount = parseFloat(normalizeDigits($('#tx-amount').value || '0').replace(/,/g, '')) || 0;
     const type = $('#tx-type').value;
     const partnerRadio = document.querySelector('input[name="partner"]:checked');
     const partner = partnerRadio ? partnerRadio.value : 'كلاهما';
-    const customStr = ($('#tx-custom-pct').value || '').trim();
+    const customStr = normalizeDigits($('#tx-custom-pct').value || '');
 
     let pctA = Engine.getDefaultPartnerAPct(partner);
     if (customStr !== '') {
       const num = parseFloat(customStr);
-      if (!isNaN(num) && num >= 0 && num <= 100) pctA = num > 1 ? num / 100 : num;
+      if (!isNaN(num) && num >= 0 && num <= 100) pctA = num > 1 ? num / 100 : (num === 1 && customStr === '1' ? 0.01 : num);
+      if (!isNaN(num) && num >= 0 && num <= 100) pctA = num / 100;
     }
 
     const drCr = Engine.getDrCr(type);
@@ -842,11 +843,12 @@
       $('#tx-date').value = tx.date;
       const rad = document.querySelector(`input[name="partner"][value="${CSS.escape(tx.partner)}"]`);
       if (rad) rad.checked = true;
-      $('#tx-custom-pct').value = tx.isCustomPct ? String(Math.round(tx.partnerAPct * 100)) : '';
+      $('#tx-custom-pct').value = String(Math.round(tx.partnerAPct * 100));
     } else {
       $('#tx-dialog-title').textContent = 'تسجيل حركة مالية جديدة';
       $('#tx-submit-btn').textContent = 'حفظ ومزامنة مع الشيت';
       $('#tx-date').value = Engine.formatNow();
+      $('#tx-custom-pct').value = '50';
       if (prefillType) $('#tx-type').value = prefillType;
     }
 
@@ -1113,23 +1115,33 @@
       $(sel).addEventListener('change', renderLedger);
     });
 
-    // معاينة النموذج المباشرة
+    // معاينة النموذج المباشرة + أزرار النسبة السريعة
     ['#tx-amount', '#tx-type', '#tx-custom-pct'].forEach((sel) => {
       $(sel).addEventListener('input', updateLivePreview);
       $(sel).addEventListener('change', updateLivePreview);
     });
-    $$('input[name="partner"]').forEach((r) => r.addEventListener('change', updateLivePreview));
+    $$('input[name="partner"]').forEach((r) => r.addEventListener('change', () => {
+      const defPct = Math.round(Engine.getDefaultPartnerAPct(r.value) * 100);
+      $('#tx-custom-pct').value = String(defPct);
+      updateLivePreview();
+    }));
+    $$('[data-pct-preset]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        $('#tx-custom-pct').value = btn.dataset.pctPreset;
+        updateLivePreview();
+      });
+    });
 
     // حفظ حركة جديدة أو معدلة
     $('#tx-form').addEventListener('submit', async (e) => {
       e.preventDefault();
-      const amount = parseFloat(($('#tx-amount').value || '').replace(/,/g, ''));
+      const amount = parseFloat(normalizeDigits($('#tx-amount').value || '').replace(/,/g, ''));
       const description = ($('#tx-description').value || '').trim();
       const type = $('#tx-type').value;
       const employee = $('#tx-employee').value;
       const date = ($('#tx-date').value || '').trim() || Engine.formatNow();
       const partner = (document.querySelector('input[name="partner"]:checked') || {}).value || 'كلاهما';
-      const customRaw = ($('#tx-custom-pct').value || '').trim();
+      const customRaw = normalizeDigits($('#tx-custom-pct').value || '');
       const rowNumber = $('#tx-row-number').value;
 
       if (isNaN(amount) || amount <= 0) {
@@ -1147,10 +1159,10 @@
       if (customRaw !== '') {
         const pctNum = parseFloat(customRaw);
         if (isNaN(pctNum) || pctNum < 0 || pctNum > 100) {
-          showToast('النسبة المخصصة يجب أن تكون بين 0 و 100', 'error');
+          showToast('نسبة الشريك أ يجب أن تكون بين 0 و 100', 'error');
           return;
         }
-        customPartnerAPct = pctNum > 1 ? pctNum / 100 : pctNum;
+        customPartnerAPct = pctNum / 100;
       }
 
       const btn = $('#tx-submit-btn');

@@ -397,8 +397,16 @@
         </fieldset>
 
         <div class="form-group">
-          <label for="tx-custom-pct">تخصيص نسبة الشريك أ % (اختياري)</label>
-          <input type="text" id="tx-custom-pct" name="customPct" inputmode="decimal" placeholder="اتركه فارغاً للنسبة التلقائية (أو اكتب مثلاً 20)">
+          <label for="tx-custom-pct">نسبة الشريك أ % (الأساسية 50% مع إمكانية التغيير)</label>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <input type="text" id="tx-custom-pct" name="customPct" inputmode="decimal" value="50" placeholder="50" style="max-width:110px;text-align:center;font-weight:700;">
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="btn-sm" data-pct-preset="50">50%</button>
+              <button type="button" class="btn-sm" data-pct-preset="20">20%</button>
+              <button type="button" class="btn-sm" data-pct-preset="100">100%</button>
+              <button type="button" class="btn-sm" data-pct-preset="0">0%</button>
+            </div>
+          </div>
         </div>
 
         <div class="split-preview" id="tx-live-preview" aria-live="polite">
