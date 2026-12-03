@@ -294,7 +294,6 @@
       btn.hidden = !state.permissions[req];
     });
 
-    $('#dashboard-partners-card').hidden = !state.permissions.canViewReports;
     $('#admin-users-section').hidden = !state.permissions.canManageSettings;
     $('#btn-add-employee').hidden = !state.permissions.canEdit;
   }
@@ -392,52 +391,6 @@
           <span class="kpi-value">${Engine.formatMoney(a.totalLoansRemaining)}</span>
           <div class="kpi-meta"><span>عدد الحركات: ${state.transactions.length}</span></div>
         </div>
-      `;
-
-      // جدول ملخص الشركاء (بدون عمود الأرباح)
-      $('#dashboard-partners-table').innerHTML = `
-        <table class="data-table">
-          <thead>
-            <tr>
-              <th>الشريك</th>
-              <th class="num">الإيرادات والتحصيل</th>
-              <th class="num">المصروفات</th>
-              <th class="num">الإيداعات</th>
-              <th class="num">المسحوبات</th>
-              <th class="num">الرصيد المتبقي</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${state.permissions.canViewPartnerA ? `
-            <tr>
-              <td><strong>الشريك أ (ابوادم)</strong></td>
-              <td class="num">${Engine.formatMoney(a.partnerA.collections)}</td>
-              <td class="num">${Engine.formatMoney(a.partnerA.expenses)}</td>
-              <td class="num">${Engine.formatMoney(a.partnerA.deposits)}</td>
-              <td class="num">${Engine.formatMoney(a.partnerA.withdrawals)}</td>
-              <td class="num"><strong>${Engine.formatMoney(a.partnerA.remaining)}</strong></td>
-            </tr>` : ''}
-            <tr>
-              <td><strong>الشريك ب (ابوبسام)</strong></td>
-              <td class="num">${Engine.formatMoney(a.partnerB.collections)}</td>
-              <td class="num">${Engine.formatMoney(a.partnerB.expenses)}</td>
-              <td class="num">${Engine.formatMoney(a.partnerB.deposits)}</td>
-              <td class="num">${Engine.formatMoney(a.partnerB.withdrawals)}</td>
-              <td class="num"><strong>${Engine.formatMoney(a.partnerB.remaining)}</strong></td>
-            </tr>
-          </tbody>
-          ${state.permissions.canViewPartnerA ? `
-          <tfoot>
-            <tr>
-              <td>الإجمالي</td>
-              <td class="num">${Engine.formatMoney(a.totalPartners.collections)}</td>
-              <td class="num">${Engine.formatMoney(a.totalPartners.expenses)}</td>
-              <td class="num">${Engine.formatMoney(a.totalPartners.deposits)}</td>
-              <td class="num">${Engine.formatMoney(a.totalPartners.withdrawals)}</td>
-              <td class="num">${Engine.formatMoney(a.totalPartners.remaining)}</td>
-            </tr>
-          </tfoot>` : ''}
-        </table>
       `;
     }
 
@@ -1251,10 +1204,10 @@
     });
 
     // أزرار تصدير PDF وواتساب للشركاء
-    $('#btn-print-partner-a').addEventListener('click', () => exportPartnerStatement('A', 'pdf'));
-    $('#btn-wa-partner-a').addEventListener('click', () => exportPartnerStatement('A', 'wa'));
-    $('#btn-print-partner-b').addEventListener('click', () => exportPartnerStatement('B', 'pdf'));
-    $('#btn-wa-partner-b').addEventListener('click', () => exportPartnerStatement('B', 'wa'));
+    const printA = $('#btn-print-partner-a');
+    const waA = $('#btn-wa-partner-a');
+    if (printA) printA.addEventListener('click', () => exportPartnerStatement('A', 'pdf'));
+    if (waA) waA.addEventListener('click', () => exportPartnerStatement('A', 'wa'));
   }
 
   /* ===================== التثبيت كتطبيق (PWA Install) ===================== */
