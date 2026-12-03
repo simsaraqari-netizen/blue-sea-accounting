@@ -8,7 +8,7 @@
     SESSION_PIN: 'bs_session_pin_v1',
     DEMO_TX: 'bs_demo_tx_v1',
     DEMO_EMPS: 'bs_demo_emps_v1',
-    DEMO_PINS: 'bs_demo_pins_v1'
+    DEMO_PINS: 'bs_demo_pins_v2'
   };
 
   const state = {
@@ -61,7 +61,7 @@
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEYS.DEMO_PINS) || 'null');
       if (saved && saved.admin && saved.partner_b && saved.staff) return saved;
     } catch {}
-    return { admin: '1234', partner_b: '2222', staff: '0000' };
+    return { admin: '65814909', partner_b: '2222', staff: '0000' };
   }
 
   function getDemoStore() {
