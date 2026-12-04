@@ -385,12 +385,6 @@
           <span class="kpi-value ${pBClass}">${Engine.formatMoney(a.partnerB.remaining)}</span>
           <div class="kpi-meta"><span>مسحوبات ب: ${Engine.formatMoney(a.partnerB.withdrawals)}</span></div>
         </div>
-        ${state.permissions.canViewPartnerA ? `
-        <div class="kpi-card">
-          <span class="kpi-label">المتبقي لأبوادم (أ)</span>
-          <span class="kpi-value ${pAClass}">${Engine.formatMoney(a.partnerA.remaining)}</span>
-          <div class="kpi-meta"><span>مسحوبات أ: ${Engine.formatMoney(a.partnerA.withdrawals)}</span></div>
-        </div>` : ''}
         <div class="kpi-card">
           <span class="kpi-label">باقي السلف القائمة</span>
           <span class="kpi-value">${Engine.formatMoney(a.totalLoansRemaining)}</span>
@@ -656,9 +650,8 @@
         <span class="kpi-value">${Engine.formatMoney(pA.withdrawals)}</span>
       </div>
       <div class="kpi-card">
-        <span class="kpi-label">الرصيد المتبقي لأبوادم</span>
-        <span class="kpi-value ${pA.remaining >= 0 ? 'pos' : 'neg'}">${Engine.formatMoney(pA.remaining)}</span>
-        <div class="kpi-meta"><span>إيداعات: ${Engine.formatMoney(pA.deposits)}</span></div>
+        <span class="kpi-label">إجمالي الإيداعات (أ)</span>
+        <span class="kpi-value">${Engine.formatMoney(pA.deposits)}</span>
       </div>
     `;
 
@@ -721,21 +714,23 @@
     const txs = state.transactions.filter((t) => isA ? (t.partner === 'أ' || t.partner === 'كلاهما' || t.shareA > 0) : (t.partner === 'ب' || t.partner === 'كلاهما' || t.shareB > 0));
 
     if (mode === 'pdf') {
-      printStatement(title, [
+      const summary = [
         ['الإيرادات والتحصيل', Engine.formatMoney(p.collections)],
         ['إجمالي المصروفات', Engine.formatMoney(p.expenses)],
         ['الإيداعات', Engine.formatMoney(p.deposits)],
-        ['المسحوبات', Engine.formatMoney(p.withdrawals)],
-        ['الرصيد المتبقي', Engine.formatMoney(p.remaining)]
-      ], txs, isA ? 'نصيب ابوادم' : 'نصيب ابوبسام', (t) => isA ? t.shareA : t.shareB);
+        ['المسحوبات', Engine.formatMoney(p.withdrawals)]
+      ];
+      if (!isA) summary.push(['الرصيد المتبقي', Engine.formatMoney(p.remaining)]);
+      printStatement(title, summary, txs, isA ? 'نصيب ابوادم' : 'نصيب ابوبسام', (t) => isA ? t.shareA : t.shareB);
     } else {
-      const msg = Engine.buildWhatsAppStatement(title, [
+      const lines = [
         `• الإيرادات والتحصيل: *${Engine.formatMoney(p.collections)}*`,
         `• إجمالي المصروفات: *${Engine.formatMoney(p.expenses)}*`,
         `• الإيداعات: *${Engine.formatMoney(p.deposits)}*`,
-        `• المسحوبات: *${Engine.formatMoney(p.withdrawals)}*`,
-        `• الرصيد المتبقي: *${Engine.formatMoney(p.remaining)}*`
-      ], txs);
+        `• المسحوبات: *${Engine.formatMoney(p.withdrawals)}*`
+      ];
+      if (!isA) lines.push(`• الرصيد المتبقي: *${Engine.formatMoney(p.remaining)}*`);
+      const msg = Engine.buildWhatsAppStatement(title, lines, txs);
       shareWhatsApp(msg);
     }
   }
