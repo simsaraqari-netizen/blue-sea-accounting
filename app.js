@@ -294,8 +294,13 @@
       btn.hidden = !state.permissions[req];
     });
 
+    const empPerfCard = $('#employees-perf-card');
+    if (empPerfCard) empPerfCard.hidden = state.role !== 'admin';
+    const empNavLabel = $('#nav-employees-label');
+    if (empNavLabel) empNavLabel.textContent = state.role === 'admin' ? 'الموظفين والسلف' : 'متابعة السلف';
+
     $('#admin-users-section').hidden = !state.permissions.canManageSettings;
-    $('#btn-add-employee').hidden = !state.permissions.canEdit;
+    $('#btn-add-employee').hidden = state.role !== 'admin';
   }
 
   function populateSelects() {
@@ -334,9 +339,9 @@
   function renderAllViews() {
     renderDashboard();
     renderLedger();
+    renderEmployees();
     if (state.permissions.canViewReports) {
       renderReports();
-      renderEmployees();
     }
     if (state.permissions.canViewPartnerA) {
       renderPartnerA();
@@ -555,7 +560,8 @@
     const emps = state.analytics.employees;
     const sum = (fn) => emps.reduce((s, e) => s + fn(e), 0);
 
-    $('#employees-perf-table').innerHTML = `
+    if (state.role === 'admin') {
+      $('#employees-perf-table').innerHTML = `
       <table class="data-table">
         <thead>
           <tr>
@@ -594,6 +600,9 @@
         </tfoot>
       </table>
     `;
+    } else {
+      $('#employees-perf-table').innerHTML = '';
+    }
 
     $('#employees-loans-table').innerHTML = `
       <table class="data-table">
@@ -1095,7 +1104,7 @@
         window.location.reload();
       });
     });
-    $('#btn-logout').addEventListener('click', () => {
+    const performLogout = () => {
       localStorage.removeItem(STORAGE_KEYS.SESSION_AUTH);
       state.phone = '';
       state.password = '';
@@ -1103,7 +1112,9 @@
       $('#login-password').value = '';
       $('#app-shell').hidden = true;
       $('#login-screen').hidden = false;
-    });
+    };
+    const topLogout = $('#btn-logout');
+    if (topLogout) topLogout.addEventListener('click', performLogout);
 
     // القائمة الجانبية (Drawer) على الهاتف
     $('#btn-open-drawer').addEventListener('click', openDrawer);
@@ -1119,7 +1130,7 @@
     });
     $('#sidebar-add-btn').addEventListener('click', () => { closeDrawer(); openTxDialog(); });
     $('#sidebar-settings-btn').addEventListener('click', () => { closeDrawer(); openSettings(); });
-    $('#sidebar-logout-btn').addEventListener('click', () => { closeDrawer(); $('#btn-logout').click(); });
+    $('#sidebar-logout-btn').addEventListener('click', () => { closeDrawer(); performLogout(); });
     $('#btn-view-all-tx').addEventListener('click', () => switchView('ledger'));
     $('#fab-add').addEventListener('click', () => openTxDialog());
 

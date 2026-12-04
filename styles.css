@@ -4,26 +4,26 @@
   --brand-accent: #F59E0B;
   --brand-accent-hover: #D97706;
   --brand-ink: #1C1917;
-  --brand-soft: #FEF9C3;
+  --brand-soft: #FEFCE8;
   --brand-border: #FDE047;
-  --bg: #FFFDF7;
+  --bg: #FFFFFF;
   --surface: #FFFFFF;
-  --surface-alt: #FEFCE8;
+  --surface-alt: #FAF8F2;
   --text: #1C1917;
   --text-secondary: #44403C;
   --text-muted: #78716C;
-  --border: #EDE8DA;
-  --border-strong: #D6CEBC;
+  --border: #EFECE4;
+  --border-strong: #DDD7C8;
   --success: #047857;
-  --success-bg: #ECFDF5;
+  --success-bg: transparent;
   --danger: #BE123C;
-  --danger-bg: #FFF1F2;
+  --danger-bg: transparent;
   --warning: #92400E;
-  --warning-bg: #FEF3C7;
-  --radius: 14px;
+  --warning-bg: #FEFCE8;
+  --radius: 12px;
   --radius-sm: 10px;
-  --shadow: 0 1px 2px rgba(28, 25, 23, 0.04);
-  --shadow-lg: 0 12px 28px rgba(28, 25, 23, 0.10);
+  --shadow: none;
+  --shadow-lg: 0 10px 24px rgba(28, 25, 23, 0.08);
   --nav-height: 64px;
   color-scheme: light;
 }
@@ -34,23 +34,23 @@
   --brand-accent: #F59E0B;
   --brand-accent-hover: #D97706;
   --brand-ink: #14120E;
-  --brand-soft: rgba(245, 158, 11, 0.14);
-  --brand-border: rgba(245, 158, 11, 0.36);
+  --brand-soft: rgba(245, 158, 11, 0.08);
+  --brand-border: rgba(245, 158, 11, 0.32);
   --bg: #12110E;
-  --surface: #1C1A16;
-  --surface-alt: #24211C;
+  --surface: #12110E;
+  --surface-alt: #1A1814;
   --text: #F5F3EE;
   --text-secondary: #D6D3CD;
   --text-muted: #9C968B;
-  --border: #2D2A24;
-  --border-strong: #3F3B32;
+  --border: #26231D;
+  --border-strong: #3A362D;
   --success: #34D399;
-  --success-bg: rgba(16, 185, 129, 0.14);
+  --success-bg: transparent;
   --danger: #FB7185;
-  --danger-bg: rgba(244, 63, 94, 0.14);
+  --danger-bg: transparent;
   --warning: #FBBF24;
-  --warning-bg: rgba(245, 158, 11, 0.14);
-  --shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+  --warning-bg: rgba(245, 158, 11, 0.10);
+  --shadow: none;
   --shadow-lg: 0 14px 34px rgba(0, 0, 0, 0.55);
   color-scheme: dark;
 }
@@ -278,8 +278,7 @@ body {
 }
 
 .header-inner {
-  max-width: 920px;
-  margin-inline: auto;
+  width: 100%;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -363,12 +362,11 @@ body {
 
 /* Demo Banner */
 .demo-banner {
-  max-width: 920px;
-  margin: 12px 14px 0;
+  margin: 10px 12px 0;
   padding: 10px 14px;
   background: var(--warning-bg);
   color: var(--warning);
-  border: 1px solid #FDE68A;
+  border: 1px solid var(--brand-border);
   border-radius: var(--radius-sm);
   font-size: 0.82rem;
   display: flex;
@@ -377,14 +375,11 @@ body {
   gap: 10px;
   flex-wrap: wrap;
 }
-@media (min-width: 948px) {
-  .demo-banner { margin-inline: auto; }
-}
 
 .demo-banner button {
   background: var(--surface);
   color: var(--warning);
-  border: 1px solid #F59E0B;
+  border: 1px solid var(--brand-accent);
   border-radius: 8px;
   padding: 5px 12px;
   font: inherit;
@@ -393,34 +388,39 @@ body {
   cursor: pointer;
 }
 
-/* Main Container */
+/* Main Container — Full Width on all screens */
 .app-main {
-  max-width: 920px;
-  margin-inline: auto;
-  padding: 14px;
+  width: 100%;
+  padding: 12px;
+}
+@media (min-width: 768px) {
+  .app-main { padding: 16px 20px; }
 }
 
 .view-section[hidden] {
   display: none;
 }
 
-/* Cards & Grids */
+/* Cards & Grids — Full-width minimalist flat boxes */
 .kpi-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: 1fr;
   gap: 10px;
   margin-block-end: 14px;
 }
-@media (min-width: 700px) {
+@media (min-width: 560px) {
+  .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+}
+@media (min-width: 1024px) {
   .kpi-grid { grid-template-columns: repeat(4, 1fr); }
 }
 
 .kpi-card {
-  background: var(--surface);
+  width: 100%;
+  background: transparent;
   border-radius: var(--radius);
-  padding: 14px;
+  padding: 14px 16px;
   border: 1px solid var(--border);
-  box-shadow: var(--shadow);
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -430,7 +430,9 @@ body {
   background: var(--brand-soft);
   border-color: var(--brand-border);
   color: var(--text);
-  grid-column: span 2;
+}
+@media (min-width: 560px) {
+  .kpi-card.hero { grid-column: span 2; }
 }
 
 .kpi-label {
@@ -461,11 +463,11 @@ body {
 }
 
 .card {
-  background: var(--surface);
+  width: 100%;
+  background: transparent;
   border-radius: var(--radius);
-  padding: 16px;
+  padding: 14px 16px;
   border: 1px solid var(--border);
-  box-shadow: var(--shadow);
   margin-block-end: 14px;
 }
 
