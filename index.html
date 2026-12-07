@@ -396,6 +396,15 @@
           </div>
         </div>
 
+        <div class="form-group">
+          <label for="tx-attachment">مرفق (صورة إيصال أو ملف PDF — اختياري)</label>
+          <input type="file" id="tx-attachment" name="attachment" accept="image/*,application/pdf">
+          <div id="tx-attachment-info" style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:4px;font-size:0.78rem;color:var(--text-muted);" hidden>
+            <a id="tx-attachment-link" href="#" target="_blank" rel="noopener" style="color:var(--brand);font-weight:600;">عرض المرفق الحالي</a>
+            <button type="button" class="btn-sm danger" id="btn-remove-attachment">إزالة المرفق</button>
+          </div>
+        </div>
+
         <div class="split-preview" id="tx-live-preview" aria-live="polite">
           <div>التوجيه<strong id="prev-drcr">مدين (+)</strong></div>
           <div><span id="prev-label-a">نصيب أ (50%)</span><strong id="prev-share-a">0.00</strong></div>

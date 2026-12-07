@@ -37,8 +37,32 @@
     analytics: null,
     activeView: 'dashboard',
     pendingDeleteRow: null,
+    removeAttachmentFlag: false,
     charts: {}
   };
+
+  function readAttachmentFile(file) {
+    return new Promise((resolve, reject) => {
+      if (!file) return resolve(null);
+      const maxBytes = 6 * 1024 * 1024; // 6 MB
+      if (file.size > maxBytes) {
+        return reject(new Error('حجم الملف كبير جداً (الحد الأقصى 6 ميجابايت)'));
+      }
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('تعذر قراءة الملف المرفق'));
+      reader.onload = () => {
+        const dataUrl = String(reader.result || '');
+        const base64 = dataUrl.includes(',') ? dataUrl.split(',')[1] : dataUrl;
+        resolve({
+          name: file.name,
+          mimeType: file.type || 'application/octet-stream',
+          base64,
+          dataUrl
+        });
+      };
+      reader.readAsDataURL(file);
+    });
+  }
 
   function normalizeDigits(str) {
     return String(str || '')
@@ -179,7 +203,8 @@
         partnerAPct: pct,
         isCustomPct: d.customPartnerAPct !== '' && d.customPartnerAPct !== null && d.customPartnerAPct !== undefined,
         amount: Number(d.amount),
-        type: d.type
+        type: d.type,
+        attachmentUrl: d.attachment ? d.attachment.dataUrl : ''
       });
       localStorage.setItem(STORAGE_KEYS.DEMO_TX, JSON.stringify(store.txs));
       return { ok: true, rowNumber: nextRow, message: 'تم حفظ الحركة (معاينة تجريبية)' };
@@ -200,7 +225,8 @@
         partnerAPct: pct,
         isCustomPct: d.customPartnerAPct !== '' && d.customPartnerAPct !== null && d.customPartnerAPct !== undefined,
         amount: Number(d.amount),
-        type: d.type
+        type: d.type,
+        attachmentUrl: d.attachment ? d.attachment.dataUrl : (d.removeAttachment ? '' : (store.txs[idx].attachmentUrl || ''))
       };
       localStorage.setItem(STORAGE_KEYS.DEMO_TX, JSON.stringify(store.txs));
       return { ok: true, message: 'تم تعديل الحركة (معاينة تجريبية)' };
@@ -454,6 +480,7 @@
             ${state.permissions.canViewPartnerA ? ` • <span>أ: ${Engine.formatMoney(tx.shareA)} | ب: ${Engine.formatMoney(tx.shareB)}</span>` : ''}
           </div>
           <div class="tx-actions">
+            ${tx.attachmentUrl ? `<a class="btn-sm" href="${esc(tx.attachmentUrl)}" target="_blank" rel="noopener">مرفق</a>` : ''}
             ${state.permissions.canEdit ? `<button type="button" class="btn-sm" data-edit-row="${tx.rowNumber}">تعديل</button>` : ''}
             ${state.permissions.canDelete ? `<button type="button" class="btn-sm danger" data-delete-row="${tx.rowNumber}">حذف</button>` : ''}
           </div>
@@ -831,6 +858,10 @@
     const form = $('#tx-form');
     form.reset();
     $('#tx-row-number').value = '';
+    state.removeAttachmentFlag = false;
+    const attInfo = $('#tx-attachment-info');
+    const attLink = $('#tx-attachment-link');
+    if (attInfo) attInfo.hidden = true;
 
     if (editRowNumber) {
       const tx = state.transactions.find((t) => t.rowNumber === Number(editRowNumber));
@@ -846,6 +877,10 @@
       const rad = document.querySelector(`input[name="partner"][value="${CSS.escape(tx.partner)}"]`);
       if (rad) rad.checked = true;
       $('#tx-custom-pct').value = String(Math.round(tx.partnerAPct * 100));
+      if (tx.attachmentUrl && attInfo && attLink) {
+        attLink.href = tx.attachmentUrl;
+        attInfo.hidden = false;
+      }
     } else {
       $('#tx-dialog-title').textContent = 'تسجيل حركة مالية جديدة';
       $('#tx-submit-btn').textContent = 'حفظ ومزامنة مع الشيت';
@@ -1161,6 +1196,16 @@
       });
     });
 
+    const removeAttBtn = $('#btn-remove-attachment');
+    if (removeAttBtn) {
+      removeAttBtn.addEventListener('click', () => {
+        state.removeAttachmentFlag = true;
+        $('#tx-attachment').value = '';
+        $('#tx-attachment-info').hidden = true;
+        showToast('سيتم إزالة المرفق عند الحفظ');
+      });
+    }
+
     // حفظ حركة جديدة أو معدلة
     $('#tx-form').addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -1172,6 +1217,8 @@
       const partner = (document.querySelector('input[name="partner"]:checked') || {}).value || 'كلاهما';
       const customRaw = normalizeDigits($('#tx-custom-pct').value || '');
       const rowNumber = $('#tx-row-number').value;
+      const attInput = $('#tx-attachment');
+      const attFile = attInput && attInput.files && attInput.files[0] ? attInput.files[0] : null;
 
       if (isNaN(amount) || amount <= 0) {
         showToast('يرجى إدخال مبلغ صحيح أكبر من صفر', 'error');
@@ -1196,9 +1243,14 @@
 
       const btn = $('#tx-submit-btn');
       btn.disabled = true;
-      btn.textContent = 'جارٍ الحفظ والمزامنة...';
+      btn.textContent = attFile ? 'جارٍ رفع المرفق والحفظ...' : 'جارٍ الحفظ والمزامنة...';
       try {
-        const data = { amount, description, type, employee, date, partner, customPartnerAPct };
+        const attachment = attFile ? await readAttachmentFile(attFile) : null;
+        const data = {
+          amount, description, type, employee, date, partner, customPartnerAPct,
+          attachment: attachment ? { name: attachment.name, mimeType: attachment.mimeType, base64: attachment.base64, dataUrl: isLiveMode() ? undefined : attachment.dataUrl } : null,
+          removeAttachment: state.removeAttachmentFlag
+        };
         if (rowNumber) {
           await apiCall('updateTransaction', { rowNumber: Number(rowNumber), data });
         } else {

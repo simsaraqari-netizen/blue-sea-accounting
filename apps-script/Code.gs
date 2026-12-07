@@ -251,8 +251,8 @@ function handleGetAll(user) {
 
   if (lastRow >= CONFIG.DATA_START_ROW) {
     const numRows = lastRow - CONFIG.DATA_START_ROW + 1;
-    const values = sheet.getRange(CONFIG.DATA_START_ROW, 1, numRows, 12).getValues();
-    const displayValues = sheet.getRange(CONFIG.DATA_START_ROW, 1, numRows, 12).getDisplayValues();
+    const values = sheet.getRange(CONFIG.DATA_START_ROW, 1, numRows, 13).getValues();
+    const displayValues = sheet.getRange(CONFIG.DATA_START_ROW, 1, numRows, 13).getDisplayValues();
     const formulas = sheet.getRange(CONFIG.DATA_START_ROW, 5, numRows, 1).getFormulas(); // العمود E للتحقق من النسبة اليدوية
 
     for (let i = 0; i < numRows; i++) {
@@ -278,6 +278,7 @@ function handleGetAll(user) {
       const shareA = Number(row[9]) || 0;
       const shareB = Number(row[10]) || 0;
       const balanceB = Number(row[11]) || 0;
+      const attachmentUrl = String(row[12] || '').trim();
 
       const tx = {
         rowNumber: CONFIG.DATA_START_ROW + i,
@@ -290,7 +291,8 @@ function handleGetAll(user) {
         amount: amount,
         type: txType,
         drCr: drCr,
-        cashbox: cashbox
+        cashbox: cashbox,
+        attachmentUrl: attachmentUrl
       };
 
       // إخفاء حصص وأرصدة الشركاء عن دور الموظف العادي
@@ -513,6 +515,33 @@ function writeTransactionToRow(sheet, row, data) {
 
   // ضمان وجود معادلات H, I, L في هذا الصف
   ensureRowFormulas(sheet, row, false);
+
+  // حفظ المرفق (صورة أو PDF) في Google Drive ووضع رابطه في العمود M (13)
+  if (data.attachment && data.attachment.base64) {
+    if (!String(sheet.getRange(1, 13).getDisplayValue()).trim()) {
+      sheet.getRange(1, 13).setValue('المرفق');
+    }
+    const fileUrl = saveAttachmentToDrive(data.attachment, row, desc);
+    sheet.getRange(row, 13).setValue(fileUrl);
+  } else if (data.removeAttachment) {
+    sheet.getRange(row, 13).clearContent();
+  }
+}
+
+function saveAttachmentToDrive(attachment, row, desc) {
+  const folderName = 'مرفقات المحاسب العقاري';
+  const folders = DriveApp.getFoldersByName(folderName);
+  const folder = folders.hasNext() ? folders.next() : DriveApp.createFolder(folderName);
+
+  const bytes = Utilities.base64Decode(attachment.base64);
+  const mimeType = attachment.mimeType || 'application/octet-stream';
+  const safeName = String(attachment.name || ('attachment_' + row)).replace(/[\\/:*?"<>|]/g, '_');
+  const fileName = 'row' + row + '_' + Utilities.formatDate(new Date(), CONFIG.TIMEZONE, 'yyyyMMdd_HHmm') + '_' + safeName;
+  const blob = Utilities.newBlob(bytes, mimeType, fileName);
+  const file = folder.createFile(blob);
+  file.setDescription(desc || '');
+  file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  return file.getUrl();
 }
 
 function ensureRowFormulas(sheet, row, overwriteE) {
