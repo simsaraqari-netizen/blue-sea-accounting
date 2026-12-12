@@ -667,37 +667,51 @@
     const amtCls = isIn ? 'inflow' : (isOut ? 'outflow' : '');
     const typeBadgeCls = isIn ? 'badge-inflow' : (isOut ? 'badge-outflow' : '');
     const pctLabel = `${Math.round(tx.partnerAPct * 100)}% ابوادم / ${Math.round((1 - tx.partnerAPct) * 100)}% ابوبسام`;
-
     const EDIT_ICO = '<svg class="ico" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
     const DEL_ICO = '<svg class="ico" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>';
 
+    // استخراج التفصيل المختصر إن وُجد في بداية العنوان (مثل إيجار / بيع / شحن رصيد هاتف)
+    const singularType = typeDisplayName(tx.type);
+    let detectedDetail = '';
+    const descClean = String(tx.description || '').trim();
+    if (tx.type === 'عمولات') {
+      const m = descClean.match(/(إيجار|ايجار|بيع|بدل|إدارة أملاك|ادارة املاك)/);
+      if (m) detectedDetail = m[1];
+    } else if (tx.type === 'مصاريف' && descClean.startsWith('مصروف ')) {
+      const rest = descClean.slice(6).split(/\s+(ل|من)\s*/)[0].trim();
+      if (rest && rest.length <= 24) detectedDetail = rest;
+    }
+
     return `
       <article class="tx-item">
-        ${tx.attachmentUrl ? renderAttachmentSquare(tx.attachmentUrl, tx.description) : ''}
-        <div class="tx-content">
-          <div class="tx-top">
-            <div>
-              <p class="tx-desc">${esc(tx.description || 'بدون بيان')}</p>
+        <div class="tx-upper">
+          ${tx.attachmentUrl ? renderAttachmentSquare(tx.attachmentUrl, tx.description) : ''}
+          <div class="tx-upper-info">
+            <p class="tx-row-title">${esc(tx.description || 'بدون بيان')}</p>
+            <div class="tx-row-mid">
               <div class="tx-badges">
-                <span class="badge ${typeBadgeCls}">${esc(typeDisplayName(tx.type))}</span>
-                <span class="badge">${esc(partnerDisplayName(tx.partner))} (${pctLabel})</span>
-                ${tx.employee ? `<span class="badge">${esc(tx.employee)}</span>` : ''}
-                ${tx.isCustomPct ? `<span class="badge badge-warn">نسبة مخصصة</span>` : ''}
-                ${tx.hasDrCrMismatch ? `<span class="badge badge-warn">تعارض دائن/مدين</span>` : ''}
+                <span class="badge ${typeBadgeCls}">${esc(singularType)}</span>
+                ${detectedDetail ? `<span class="badge">${esc(detectedDetail)}</span>` : ''}
               </div>
+              <div class="tx-amount ${amtCls}">${sign}${Engine.formatMoney(tx.amount)}</div>
             </div>
-            <div class="tx-amount ${amtCls}">${sign}${Engine.formatMoney(tx.amount)}</div>
+            <div class="tx-row-split">
+              <span>${esc(partnerDisplayName(tx.partner))} (${pctLabel})</span>
+              ${tx.employee ? `<span>• ${esc(tx.employee)}</span>` : ''}
+              ${tx.isCustomPct ? `<span class="badge badge-warn">نسبة مخصصة</span>` : ''}
+              ${tx.hasDrCrMismatch ? `<span class="badge badge-warn">تعارض دائن/مدين</span>` : ''}
+            </div>
           </div>
-          <div class="tx-footer">
-            <div>
-              <span>${esc(tx.date)}</span>
-              ${state.permissions.canViewCashbox ? ` • <span>الصندوق: <strong>${Engine.formatMoney(tx.cashbox)}</strong></span>` : ''}
-              ${state.permissions.canViewPartnerA ? ` • <span>ابوادم: ${Engine.formatMoney(tx.shareA)} | ابوبسام: ${Engine.formatMoney(tx.shareB)}</span>` : ''}
-            </div>
-            <div class="tx-actions">
-              ${state.permissions.canEdit ? `<button type="button" class="tx-ico-btn" data-edit-row="${tx.rowNumber}" aria-label="تعديل" title="تعديل">${EDIT_ICO}</button>` : ''}
-              ${state.permissions.canDelete ? `<button type="button" class="tx-ico-btn danger" data-delete-row="${tx.rowNumber}" aria-label="حذف" title="حذف">${DEL_ICO}</button>` : ''}
-            </div>
+        </div>
+        <div class="tx-footer">
+          <div>
+            <span>${esc(tx.date)}</span>
+            ${state.permissions.canViewCashbox ? ` • <span>الصندوق: <strong>${Engine.formatMoney(tx.cashbox)}</strong></span>` : ''}
+            ${state.permissions.canViewPartnerA ? ` • <span>ابوادم: ${Engine.formatMoney(tx.shareA)} | ابوبسام: ${Engine.formatMoney(tx.shareB)}</span>` : ''}
+          </div>
+          <div class="tx-actions">
+            ${state.permissions.canEdit ? `<button type="button" class="tx-ico-btn" data-edit-row="${tx.rowNumber}" aria-label="تعديل" title="تعديل">${EDIT_ICO}</button>` : ''}
+            ${state.permissions.canDelete ? `<button type="button" class="tx-ico-btn danger" data-delete-row="${tx.rowNumber}" aria-label="حذف" title="حذف">${DEL_ICO}</button>` : ''}
           </div>
         </div>
       </article>
