@@ -438,7 +438,7 @@
           .replace(/^(مصروفات|مصاريف|مصروف|حساب|دفع)\s+/g, '')
           .trim();
         if (tx.employee) {
-          clean = clean.replace(new RegExp(`\\s*(لـ?|من)\\s*${tx.employee.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}.*$`), '').trim();
+          clean = clean.replace(new RegExp(`\\s*(إلى|الي|لـ?|من)\\s*${tx.employee.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}.*$`), '').trim();
           clean = clean.replace(new RegExp(`\\s*${tx.employee.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`), '').trim();
         }
         if (clean.length >= 2 && clean.length <= 36 && !seen.has(clean) && clean !== 'أخرى') {
@@ -506,7 +506,7 @@
     const parts = [singular];
     if (detailPart) parts.push(detailPart);
     if (emp) {
-      parts.push(dir === 'مدين' ? `من ${emp}` : `ل${emp}`);
+      parts.push(dir === 'مدين' ? `من ${emp}` : `إلى ${emp}`);
     }
     if (manualDesc) parts.push(manualDesc);
     return parts.join(' ').replace(/\s+/g, ' ').trim();
@@ -762,7 +762,7 @@
       const m = descClean.match(/(إيجار|ايجار|بيع|بدل|إدارة أملاك|ادارة املاك)/);
       if (m) detectedDetail = m[1];
     } else if (tx.type === 'مصاريف' && descClean.startsWith('مصروف ')) {
-      const rest = descClean.slice(6).split(/\s+(ل|من)\s*/)[0].trim();
+      const rest = descClean.slice(6).split(/\s+(إلى|الي|ل|من)\s*/)[0].trim();
       if (rest && rest.length <= 24) detectedDetail = rest;
     }
 
