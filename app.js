@@ -461,6 +461,60 @@
       : '<p style="color:var(--text-muted);text-align:center;">لا توجد نتائج مطابقة للبحث.</p>';
   }
 
+  function extractDriveFileId(url) {
+    if (!url) return '';
+    const m1 = url.match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
+    if (m1) return m1[1];
+    const m2 = url.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+    return m2 ? m2[1] : '';
+  }
+
+  function renderAttachmentPreview(url, desc) {
+    if (!url) return '';
+    const driveId = extractDriveFileId(url);
+    const isDataImg = url.startsWith('data:image/');
+    const isDataPdf = url.startsWith('data:application/pdf');
+    const thumbSrc = driveId
+      ? `https://drive.google.com/thumbnail?id=${encodeURIComponent(driveId)}&sz=w400`
+      : (isDataImg ? url : '');
+
+    return `
+      <button type="button" class="tx-attachment-card" data-preview-url="${esc(url)}" data-preview-title="${esc(desc || 'مرفق')}">
+        ${thumbSrc
+          ? `<img class="tx-attachment-thumb" src="${esc(thumbSrc)}" alt="مرفق" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-flex';"><span class="tx-attachment-fallback" style="display:none;">ملف</span>`
+          : `<span class="tx-attachment-fallback">${isDataPdf ? 'PDF' : 'ملف'}</span>`}
+        <span class="tx-attachment-meta">
+          <strong>عرض المرفق</strong>
+          <span>اضغط للمعاينة والتكبير</span>
+        </span>
+      </button>
+    `;
+  }
+
+  function openAttachmentPreview(url, title) {
+    const dialog = $('#preview-dialog');
+    const body = $('#preview-dialog-body');
+    const titleEl = $('#preview-dialog-title');
+    const extLink = $('#preview-open-external');
+    if (!dialog || !body) return;
+
+    titleEl.textContent = title || 'معاينة المرفق';
+    extLink.href = url;
+
+    const driveId = extractDriveFileId(url);
+    if (driveId) {
+      // عرض مباشر عبر Google Drive Preview (يدعم الصور وملفات PDF بدقة كاملة)
+      body.innerHTML = `<iframe class="preview-frame" src="https://drive.google.com/file/d/${encodeURIComponent(driveId)}/preview" allow="autoplay"></iframe>`;
+    } else if (url.startsWith('data:image/')) {
+      body.innerHTML = `<img class="preview-img" src="${esc(url)}" alt="معاينة المرفق">`;
+    } else if (url.startsWith('data:application/pdf')) {
+      body.innerHTML = `<iframe class="preview-frame" src="${esc(url)}"></iframe>`;
+    } else {
+      body.innerHTML = `<p style="text-align:center;color:var(--text-muted);">اضغط على «فتح خارجي» لعرض الملف.</p>`;
+    }
+    dialog.showModal();
+  }
+
   function renderTxCard(tx) {
     const isIn = tx.drCr === 'مدين';
     const isOut = tx.drCr === 'دائن';
@@ -484,6 +538,7 @@
           </div>
           <div class="tx-amount ${amtCls}">${sign}${Engine.formatMoney(tx.amount)}</div>
         </div>
+        ${tx.attachmentUrl ? renderAttachmentPreview(tx.attachmentUrl, tx.description) : ''}
         <div class="tx-footer">
           <div>
             <span>${esc(tx.date)}</span>
@@ -491,7 +546,6 @@
             ${state.permissions.canViewPartnerA ? ` • <span>أ: ${Engine.formatMoney(tx.shareA)} | ب: ${Engine.formatMoney(tx.shareB)}</span>` : ''}
           </div>
           <div class="tx-actions">
-            ${tx.attachmentUrl ? `<a class="btn-sm" href="${esc(tx.attachmentUrl)}" target="_blank" rel="noopener">مرفق</a>` : ''}
             ${state.permissions.canEdit ? `<button type="button" class="btn-sm" data-edit-row="${tx.rowNumber}">تعديل</button>` : ''}
             ${state.permissions.canDelete ? `<button type="button" class="btn-sm danger" data-delete-row="${tx.rowNumber}">حذف</button>` : ''}
           </div>
@@ -1300,8 +1354,11 @@
       }
     });
 
-    // تفويض أحداث تعديل/حذف/كشف موظف
+    // تفويض أحداث تعديل/حذف/معاينة مرفق/كشف موظف
     document.addEventListener('click', (e) => {
+      const prevBtn = e.target.closest('[data-preview-url]');
+      if (prevBtn) { openAttachmentPreview(prevBtn.dataset.previewUrl, prevBtn.dataset.previewTitle); return; }
+
       const editBtn = e.target.closest('[data-edit-row]');
       if (editBtn) { openTxDialog('', editBtn.dataset.editRow); return; }
 

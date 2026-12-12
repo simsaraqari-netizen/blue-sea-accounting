@@ -569,6 +569,20 @@
     </div>
   </dialog>
 
+  <!-- نافذة معاينة المرفق (صورة أو PDF) -->
+  <dialog id="preview-dialog" closedby="any" aria-labelledby="preview-dialog-title" style="width:min(760px, calc(100vw - 24px));">
+    <div class="dialog-header">
+      <h1 id="preview-dialog-title">معاينة المرفق</h1>
+      <div style="display:flex;align-items:center;gap:6px;">
+        <a id="preview-open-external" href="#" target="_blank" rel="noopener" class="btn-sm">فتح خارجي</a>
+        <button type="button" class="dialog-close" data-close-dialog="preview-dialog" aria-label="إغلاق">
+          <svg class="ico" style="width:18px;height:18px;" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="dialog-body" id="preview-dialog-body"></div>
+  </dialog>
+
   <!-- منطقة إشعارات الحالة -->
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
