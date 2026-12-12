@@ -623,11 +623,11 @@ body {
 }
 
 .tx-row-mid {
-  display: flex;
+  display: grid;
+  grid-template-columns: 2fr 1fr;
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
-  flex-wrap: nowrap;
+  width: 100%;
 }
 
 .tx-amount {
@@ -636,7 +636,8 @@ body {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   direction: ltr;
-  margin-inline-start: auto;
+  justify-self: end;
+  text-align: end;
   flex-shrink: 0;
 }
 
