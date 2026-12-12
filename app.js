@@ -445,6 +445,17 @@
     });
 
     $('#ledger-count-badge').textContent = `${filtered.length} حركة`;
+    const sumIn = filtered.reduce((s, t) => s + (t.drCr === 'مدين' ? t.amount : 0), 0);
+    const sumOut = filtered.reduce((s, t) => s + (t.drCr === 'دائن' ? t.amount : 0), 0);
+    const netFiltered = sumIn - sumOut;
+    const summaryBar = $('#ledger-summary-bar');
+    if (summaryBar) {
+      summaryBar.innerHTML = `
+        <div><span>إجمالي الوارد (مدين)</span><strong style="color:var(--success);">+${Engine.formatMoney(sumIn)}</strong></div>
+        <div><span>إجمالي المنصرف (دائن)</span><strong style="color:var(--danger);">-${Engine.formatMoney(sumOut)}</strong></div>
+        <div><span>صافي الفلترة</span><strong style="color:${netFiltered >= 0 ? 'var(--success)' : 'var(--danger)'};">${Engine.formatMoney(netFiltered)}</strong></div>
+      `;
+    }
     $('#ledger-tx-list').innerHTML = filtered.length
       ? filtered.map(renderTxCard).join('')
       : '<p style="color:var(--text-muted);text-align:center;">لا توجد نتائج مطابقة للبحث.</p>';
@@ -520,9 +531,9 @@
       data: {
         labels: activeEmps.map((e) => e.name),
         datasets: [
-          { label: 'التحصيل', data: activeEmps.map((e) => e.commissionsCollected), backgroundColor: '#F59E0B' },
-          { label: 'المنصرف', data: activeEmps.map((e) => e.totalOut), backgroundColor: '#78716C' },
-          { label: 'صافي المساهمة', data: activeEmps.map((e) => e.netContribution), backgroundColor: '#B45309' }
+          { label: 'التحصيل', data: activeEmps.map((e) => e.commissionsCollected), backgroundColor: '#2563EB' },
+          { label: 'المنصرف', data: activeEmps.map((e) => e.totalOut), backgroundColor: '#94A3B8' },
+          { label: 'صافي المساهمة', data: activeEmps.map((e) => e.netContribution), backgroundColor: '#059669' }
         ]
       },
       options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
@@ -535,7 +546,7 @@
         labels: commEmps.map((e) => e.name),
         datasets: [{
           data: commEmps.map((e) => e.commissionsCollected),
-          backgroundColor: ['#F59E0B', '#D97706', '#B45309', '#FBBF24', '#92400E', '#FDE047', '#78716C', '#44403C']
+          backgroundColor: ['#2563EB', '#059669', '#0EA5E9', '#6366F1', '#14B8A6', '#F59E0B', '#64748B', '#0F172A']
         }]
       },
       options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
@@ -546,9 +557,9 @@
       data: {
         labels: loanEmps.length ? loanEmps.map((e) => e.name) : ['لا توجد سلف'],
         datasets: [
-          { label: 'المستلم', data: loanEmps.map((e) => e.loansTaken), backgroundColor: '#FBBF24' },
+          { label: 'المستلم', data: loanEmps.map((e) => e.loansTaken), backgroundColor: '#2563EB' },
           { label: 'المسدد', data: loanEmps.map((e) => e.loansRepaid), backgroundColor: '#059669' },
-          { label: 'المتبقي', data: loanEmps.map((e) => e.loansRemaining), backgroundColor: '#B45309' }
+          { label: 'المتبقي', data: loanEmps.map((e) => e.loansRemaining), backgroundColor: '#E11D48' }
         ]
       },
       options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
@@ -562,7 +573,7 @@
         datasets: [{
           label: 'المبلغ',
           data: expTypes.map((t) => a.byType[t] || 0),
-          backgroundColor: ['#F59E0B', '#D97706', '#B45309', '#92400E', '#78716C']
+          backgroundColor: ['#E11D48', '#F59E0B', '#2563EB', '#6366F1', '#64748B']
         }]
       },
       options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
@@ -913,6 +924,15 @@
     state.activeView = viewName;
     $$('.view-section').forEach((sec) => { sec.hidden = sec.id !== `view-${viewName}`; });
     $$('.side-link[data-view]').forEach((btn) => { btn.classList.toggle('active', btn.dataset.view === viewName); });
+    const titles = {
+      dashboard: 'لوحة التحكم',
+      ledger: 'سجل الحركات',
+      reports: 'التقارير والتحليلات',
+      employees: state.role === 'admin' ? 'الموظفين والسلف' : 'متابعة السلف',
+      'partner-a': 'حساب الشريك أ'
+    };
+    const headerTitle = $('#header-title');
+    if (headerTitle && titles[viewName]) headerTitle.textContent = titles[viewName];
     closeDrawer();
     if (viewName === 'reports' && state.permissions.canViewReports) {
       renderReports();
@@ -1389,7 +1409,7 @@
     document.documentElement.dataset.theme = theme;
     localStorage.setItem(THEME_KEY, theme);
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', theme === 'dark' ? '#12110E' : '#FFFDF7');
+    if (meta) meta.setAttribute('content', theme === 'dark' ? '#0B0F19' : '#FFFFFF');
     const isDark = theme === 'dark';
     $$('[data-toggle-theme]').forEach((btn) => {
       const label = btn.querySelector('.theme-label');
@@ -1398,8 +1418,8 @@
       if (label) label.textContent = isDark ? 'الوضع النهاري' : 'الوضع الليلي';
     });
     if (window.Chart) {
-      window.Chart.defaults.color = isDark ? '#D6D3CD' : '#44403C';
-      window.Chart.defaults.borderColor = isDark ? '#2D2A24' : '#EDE8DA';
+      window.Chart.defaults.color = isDark ? '#CBD5E1' : '#334155';
+      window.Chart.defaults.borderColor = isDark ? '#1F2937' : '#E2E8F0';
       if (state.activeView === 'reports' && state.permissions.canViewReports && state.analytics) {
         renderReports();
       }
