@@ -409,11 +409,6 @@
           </div>
         </div>
         <div class="kpi-card">
-          <span class="kpi-label">إجمالي الإيرادات والعمولات</span>
-          <span class="kpi-value pos">${Engine.formatMoney(a.totalPartners.collections)}</span>
-          <div class="kpi-meta"><span>إجمالي المصاريف: ${Engine.formatMoney(a.totalPartners.expenses)}</span></div>
-        </div>
-        <div class="kpi-card">
           <span class="kpi-label">المتبقي لأبوبسام</span>
           <span class="kpi-value ${pBClass}">${Engine.formatMoney(a.partnerB.remaining)}</span>
           <div class="kpi-meta"><span>مسحوبات ابوبسام: ${Engine.formatMoney(a.partnerB.withdrawals)}</span></div>

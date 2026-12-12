@@ -364,8 +364,8 @@ body {
   gap: 10px;
   margin-block-end: 16px;
 }
-@media (min-width: 1024px) {
-  .kpi-grid { grid-template-columns: repeat(4, 1fr); }
+@media (min-width: 900px) {
+  .kpi-grid { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
 }
 
 .kpi-card {
