@@ -6,6 +6,7 @@
   const STORAGE_KEYS = {
     API_URL: 'bs_api_url_v1',
     SESSION_AUTH: 'bs_saved_session_v1',
+    CACHED_DATA: 'bs_cached_data_v1',
     DEMO_TX: 'bs_demo_tx_v1',
     DEMO_EMPS: 'bs_demo_emps_v1',
     DEMO_USERS: 'bs_demo_users_v1'
@@ -38,6 +39,7 @@
     activeView: 'dashboard',
     pendingDeleteRow: null,
     mediaItems: [], // حتى 10 مرفقات: { kind: 'existing', url } أو { kind: 'new', name, mimeType, dataUrl, base64 }
+    ledgerLimit: 40,
     charts: {}
   };
 
@@ -88,27 +90,57 @@
     }).join('');
   }
 
-  function readAttachmentFile(file) {
+  function compressImageIfNeeded(file) {
     return new Promise((resolve, reject) => {
-      if (!file) return resolve(null);
-      const maxBytes = 6 * 1024 * 1024; // 6 MB
-      if (file.size > maxBytes) {
-        return reject(new Error('حجم الملف كبير جداً (الحد الأقصى 6 ميجابايت)'));
+      const isCompressible = file.type && /^image\/(jpeg|jpg|png|webp)$/i.test(file.type) && file.size > 350 * 1024;
+      if (!isCompressible) {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('تعذر قراءة الملف المرفق'));
+        reader.onload = () => {
+          const dataUrl = String(reader.result || '');
+          const base64 = dataUrl.includes(',') ? dataUrl.split(',')[1] : dataUrl;
+          resolve({ name: file.name, mimeType: file.type || 'application/octet-stream', base64, dataUrl });
+        };
+        reader.readAsDataURL(file);
+        return;
       }
-      const reader = new FileReader();
-      reader.onerror = () => reject(new Error('تعذر قراءة الملف المرفق'));
-      reader.onload = () => {
-        const dataUrl = String(reader.result || '');
-        const base64 = dataUrl.includes(',') ? dataUrl.split(',')[1] : dataUrl;
-        resolve({
-          name: file.name,
-          mimeType: file.type || 'application/octet-stream',
-          base64,
-          dataUrl
-        });
+
+      const img = new Image();
+      const objUrl = URL.createObjectURL(file);
+      img.onerror = () => {
+        URL.revokeObjectURL(objUrl);
+        reject(new Error('تعذر معالجة الصورة'));
       };
-      reader.readAsDataURL(file);
+      img.onload = () => {
+        URL.revokeObjectURL(objUrl);
+        const maxDim = 1600;
+        let { width, height } = img;
+        if (width > maxDim || height > maxDim) {
+          const ratio = Math.min(maxDim / width, maxDim / height);
+          width = Math.round(width * ratio);
+          height = Math.round(height * ratio);
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, width, height);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+        const base64 = dataUrl.split(',')[1];
+        const jpgName = file.name.replace(/\.[^.]+$/, '') + '.jpg';
+        resolve({ name: jpgName, mimeType: 'image/jpeg', base64, dataUrl });
+      };
+      img.src = objUrl;
     });
+  }
+
+  function readAttachmentFile(file) {
+    if (!file) return Promise.resolve(null);
+    const maxBytes = 12 * 1024 * 1024; // يقبل صور الجوال حتى 12MB ويضغطها تلقائياً إلى ~250KB
+    if (file.size > maxBytes) {
+      return Promise.reject(new Error('حجم الملف كبير جداً (الحد الأقصى 12 ميجابايت)'));
+    }
+    return compressImageIfNeeded(file);
   }
 
   function normalizeDigits(str) {
@@ -335,29 +367,52 @@
   }
 
   /* ===================== تحميل البيانات والعرض ===================== */
+  function applyPayloadToState(res) {
+    state.role = res.role;
+    state.roleLabel = res.roleLabel;
+    const isSuper = res.role === 'super_admin' || (res.role === 'admin' && normalizeDigits(state.phone) === '65814909');
+    state.permissions = { ...(res.permissions || {}), canViewCashbox: Boolean((res.permissions && res.permissions.canViewCashbox) || isSuper) };
+    state.spreadsheetTitle = 'المحاسب العقاري';
+    state.syncedAt = res.syncedAt || Engine.formatNow();
+    state.openingBalance = res.openingBalance || { cashbox: 0, partnerB: 0, partnerA: 0 };
+    state.employees = res.employees || [];
+    state.rawTransactions = res.transactions || [];
+    state.transactions = Engine.enrichTransactions(state.rawTransactions, state.openingBalance);
+    state.analytics = Engine.computeAnalytics(state.transactions, state.employees);
+
+    applyPermissionsUI();
+    populateSelects();
+    renderAllViews();
+  }
+
+  function hydrateFromCache() {
+    try {
+      const cached = JSON.parse(localStorage.getItem(STORAGE_KEYS.CACHED_DATA) || 'null');
+      if (cached && cached.phone === normalizeDigits(state.phone) && cached.payload && Array.isArray(cached.payload.transactions)) {
+        applyPayloadToState(cached.payload);
+        return true;
+      }
+    } catch {}
+    return false;
+  }
+
   async function syncData(silent = false) {
     const syncBtn = $('#btn-sync');
     if (syncBtn) syncBtn.classList.add('spinning');
     try {
       const res = await apiCall('getAll');
-      state.role = res.role;
-      state.roleLabel = res.roleLabel;
-      const isSuper = res.role === 'super_admin' || (res.role === 'admin' && normalizeDigits(state.phone) === '65814909');
-      state.permissions = { ...(res.permissions || {}), canViewCashbox: Boolean((res.permissions && res.permissions.canViewCashbox) || isSuper) };
-      state.spreadsheetTitle = 'المحاسب العقاري';
-      state.syncedAt = res.syncedAt || Engine.formatNow();
-      state.openingBalance = res.openingBalance || { cashbox: 0, partnerB: 0, partnerA: 0 };
-      state.employees = res.employees || [];
-      state.rawTransactions = res.transactions || [];
-      state.transactions = Engine.enrichTransactions(state.rawTransactions, state.openingBalance);
-      state.analytics = Engine.computeAnalytics(state.transactions, state.employees);
-
-      applyPermissionsUI();
-      populateSelects();
-      renderAllViews();
+      applyPayloadToState(res);
+      try {
+        localStorage.setItem(STORAGE_KEYS.CACHED_DATA, JSON.stringify({
+          phone: normalizeDigits(state.phone),
+          savedAt: Date.now(),
+          payload: res
+        }));
+      } catch {}
       if (!silent) showToast(isLiveMode() ? 'تمت المزامنة مع Google Sheet بنجاح' : 'تم تحديث البيانات بنجاح', 'success');
     } catch (err) {
       showToast(err.message || 'تعذر جلب البيانات', 'error');
+      throw err;
     } finally {
       if (syncBtn) syncBtn.classList.remove('spinning');
     }
@@ -638,9 +693,18 @@
         <div><span>صافي الفلترة</span><strong style="color:${netFiltered >= 0 ? 'var(--success)' : 'var(--danger)'};">${Engine.formatMoney(netFiltered)}</strong></div>
       `;
     }
-    $('#ledger-tx-list').innerHTML = filtered.length
-      ? filtered.map(renderTxCard).join('')
+    const visible = filtered.slice(0, state.ledgerLimit);
+    $('#ledger-tx-list').innerHTML = visible.length
+      ? visible.map(renderTxCard).join('')
       : '<p style="color:var(--text-muted);text-align:center;">لا توجد نتائج مطابقة للبحث.</p>';
+
+    const moreWrap = $('#ledger-load-more-wrap');
+    const moreBtn = $('#btn-ledger-load-more');
+    if (moreWrap && moreBtn) {
+      const remaining = filtered.length - visible.length;
+      moreWrap.hidden = remaining <= 0;
+      if (remaining > 0) moreBtn.textContent = `عرض المزيد (${remaining} حركة متبقية)`;
+    }
   }
 
   function extractDriveFileId(url) {
@@ -1477,6 +1541,7 @@
     });
     const performLogout = () => {
       localStorage.removeItem(STORAGE_KEYS.SESSION_AUTH);
+      localStorage.removeItem(STORAGE_KEYS.CACHED_DATA);
       state.phone = '';
       state.password = '';
       $('#login-phone').value = '';
@@ -1484,8 +1549,6 @@
       $('#app-shell').hidden = true;
       $('#login-screen').hidden = false;
     };
-    const topLogout = $('#btn-logout');
-    if (topLogout) topLogout.addEventListener('click', performLogout);
 
     // القائمة الجانبية (Drawer) على الهاتف
     $('#btn-open-drawer').addEventListener('click', openDrawer);
@@ -1509,11 +1572,24 @@
       btn.addEventListener('click', () => openTxDialog(btn.dataset.quickType));
     });
 
-    // فلاتر السجل
-    ['#filter-search', '#filter-type', '#filter-employee', '#filter-partner'].forEach((sel) => {
-      $(sel).addEventListener('input', renderLedger);
-      $(sel).addEventListener('change', renderLedger);
+    // فلاتر السجل (مع Debounce 150ms للبحث وترقيم تدريجي سريع)
+    const filterForm = $('#ledger-filter-form');
+    if (filterForm) filterForm.addEventListener('submit', (e) => e.preventDefault());
+    let searchTimer = null;
+    $('#filter-search').addEventListener('input', () => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => { state.ledgerLimit = 40; renderLedger(); }, 150);
     });
+    ['#filter-type', '#filter-employee', '#filter-partner'].forEach((sel) => {
+      $(sel).addEventListener('change', () => { state.ledgerLimit = 40; renderLedger(); });
+    });
+    const loadMoreBtn = $('#btn-ledger-load-more');
+    if (loadMoreBtn) {
+      loadMoreBtn.addEventListener('click', () => {
+        state.ledgerLimit += 40;
+        renderLedger();
+      });
+    }
 
     // معاينة النموذج المباشرة + التزامن الذكي بين نوع المعاملة والتفصيل والعنوان التلقائي
     $('#tx-type').addEventListener('change', () => {
@@ -1819,11 +1895,16 @@
     if (state.phone && state.password) {
       $('#login-screen').hidden = true;
       $('#app-shell').hidden = false;
+      const hadCache = hydrateFromCache();
       try {
         await syncData(true);
         return;
-      } catch {
+      } catch (err) {
+        if (hadCache && !String(err && err.message).includes('غير صحيحة')) {
+          return; // حافظ على البيانات المحلية إذا كان هناك انقطاع مؤقت في الشبكة
+        }
         localStorage.removeItem(STORAGE_KEYS.SESSION_AUTH);
+        localStorage.removeItem(STORAGE_KEYS.CACHED_DATA);
         state.phone = '';
         state.password = '';
       }

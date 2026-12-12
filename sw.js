@@ -1,4 +1,4 @@
-const CACHE_NAME = 'blue-sea-accounting-v44';
+const CACHE_NAME = 'blue-sea-accounting-v45';
 const ASSETS = [
   './',
   './index.html',
@@ -34,13 +34,19 @@ self.addEventListener('fetch', (event) => {
   }
   if (event.request.method !== 'GET') return;
 
+  // Stale-While-Revalidate: فتح فوري من الكاش مع تحديث صامت في الخلفية
   event.respondWith(
-    fetch(event.request)
-      .then((res) => {
-        const clone = res.clone();
-        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
-        return res;
-      })
-      .catch(() => caches.match(event.request))
+    caches.match(event.request).then((cached) => {
+      const fetchPromise = fetch(event.request)
+        .then((res) => {
+          if (res && res.ok) {
+            const clone = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+          }
+          return res;
+        })
+        .catch(() => cached);
+      return cached || fetchPromise;
+    })
   );
 });

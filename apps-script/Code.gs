@@ -244,7 +244,7 @@ function handleGetAll(user) {
     return { ok: false, error: 'لم يتم العثور على الورقة: ' + CONFIG.MAIN_SHEET };
   }
 
-  const lastRow = sheet.getLastRow();
+  const maxSheetRow = sheet.getLastRow();
   const openingRowValues = sheet.getRange(3, 1, 1, 12).getValues()[0];
   const openingCashbox = Number(openingRowValues[8]) || 0;
   const openingPartnerB = Number(openingRowValues[11]) || 0;
@@ -256,8 +256,21 @@ function handleGetAll(user) {
   const savedEmps = getSavedEmployees();
   savedEmps.forEach(function(n) { if (n) employeesSet[n] = true; });
 
-  if (lastRow >= CONFIG.DATA_START_ROW) {
-    const numRows = lastRow - CONFIG.DATA_START_ROW + 1;
+  // تحديد آخر صف فعلي يحتوي على بيانات (بدلاً من قراءة 994 صفاً فارغاً فيها معادلات)
+  let actualLastRow = CONFIG.DATA_START_ROW - 1;
+  if (maxSheetRow >= CONFIG.DATA_START_ROW) {
+    const checkCount = maxSheetRow - CONFIG.DATA_START_ROW + 1;
+    const colAB = sheet.getRange(CONFIG.DATA_START_ROW, 1, checkCount, 2).getDisplayValues();
+    for (let i = colAB.length - 1; i >= 0; i--) {
+      if (colAB[i][0].trim() || colAB[i][1].trim()) {
+        actualLastRow = CONFIG.DATA_START_ROW + i;
+        break;
+      }
+    }
+  }
+
+  if (actualLastRow >= CONFIG.DATA_START_ROW) {
+    const numRows = actualLastRow - CONFIG.DATA_START_ROW + 1;
     const values = sheet.getRange(CONFIG.DATA_START_ROW, 1, numRows, 13).getValues();
     const displayValues = sheet.getRange(CONFIG.DATA_START_ROW, 1, numRows, 13).getDisplayValues();
     const formulas = sheet.getRange(CONFIG.DATA_START_ROW, 5, numRows, 1).getFormulas(); // العمود E للتحقق من النسبة اليدوية

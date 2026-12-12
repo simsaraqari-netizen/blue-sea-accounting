@@ -238,7 +238,7 @@
             <span class="badge" id="ledger-count-badge">0 حركة</span>
           </div>
           <search>
-            <form id="ledger-filter-form" class="search-bar" onsubmit="return false;">
+            <form id="ledger-filter-form" class="search-bar">
               <input type="search" id="filter-search" name="q" placeholder="ابحث في البيان أو التاريخ..." autocorrect="off" spellcheck="false">
               <select id="filter-type" name="type" aria-label="تصفية حسب نوع المعاملة">
                 <option value="">كل الأنواع</option>
@@ -258,6 +258,9 @@
         </div>
         <div class="tx-section">
           <div class="tx-list" id="ledger-tx-list"></div>
+          <div id="ledger-load-more-wrap" style="text-align:center;margin-top:12px;" hidden>
+            <button type="button" class="btn btn-secondary" id="btn-ledger-load-more">عرض المزيد</button>
+          </div>
         </div>
       </section>
 
