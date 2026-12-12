@@ -886,13 +886,16 @@ dialog::backdrop {
   margin-top: 14px;
 }
 
-/* ==================== Full-Page Transaction Form ==================== */
+/* ==================== Full-Page Transaction Form (Add & Edit) ==================== */
 dialog.fullpage-dialog {
+  position: fixed;
+  inset: 0;
   width: 100vw;
   max-width: 100vw;
   height: 100dvh;
   max-height: 100dvh;
   margin: 0;
+  padding: 0;
   border: none;
   border-radius: 0;
   background: var(--bg);
@@ -902,6 +905,19 @@ dialog.fullpage-dialog {
 dialog.fullpage-dialog[open] {
   display: flex;
   flex-direction: column;
+}
+
+.attachment-info {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+.attachment-info[hidden] {
+  display: none !important;
 }
 
 .fullpage-header {

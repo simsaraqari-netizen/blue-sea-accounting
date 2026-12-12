@@ -409,16 +409,19 @@
           <div class="form-group">
             <label for="tx-attachment">مرفق (صورة إيصال أو ملف PDF — اختياري)</label>
             <input type="file" id="tx-attachment" name="attachment" accept="image/*,application/pdf">
-            <div id="tx-attachment-info" style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:4px;font-size:0.75rem;color:var(--text-muted);" hidden>
+            <div id="tx-attachment-info" class="attachment-info" hidden>
               <a id="tx-attachment-link" href="#" target="_blank" rel="noopener" style="color:var(--brand-accent);font-weight:600;">عرض المرفق الحالي</a>
               <button type="button" class="btn-sm danger" id="btn-remove-attachment">إزالة المرفق</button>
             </div>
           </div>
 
-          <div class="split-preview" id="tx-live-preview" aria-live="polite" style="margin-top:20px;">
-            <div>التوجيه<strong id="prev-drcr">مدين (+)</strong></div>
-            <div><span id="prev-label-a">نصيب أ (50%)</span><strong id="prev-share-a">0.00</strong></div>
-            <div><span id="prev-label-b">نصيب ب (50%)</span><strong id="prev-share-b">0.00</strong></div>
+          <div class="form-group">
+            <label>معاينة التوزيع</label>
+            <div class="split-preview" id="tx-live-preview" aria-live="polite" style="margin-block-end:0;">
+              <div>التوجيه<strong id="prev-drcr">مدين (+)</strong></div>
+              <div><span id="prev-label-a">نصيب أ (50%)</span><strong id="prev-share-a">0.00</strong></div>
+              <div><span id="prev-label-b">نصيب ب (50%)</span><strong id="prev-share-b">0.00</strong></div>
+            </div>
           </div>
         </div>
 
