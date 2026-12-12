@@ -351,20 +351,129 @@
     $('#btn-add-employee').hidden = !isAnyAdmin;
   }
 
+  const TYPE_SINGULAR = {
+    'عمولات': 'عمولة',
+    'إيرادات': 'إيراد',
+    'إيداع شركاء': 'إيداع شريك',
+    'تسديد سلفة': 'تسديد سلفة',
+    'مصاريف': 'مصروف',
+    'اعلانات': 'إعلان',
+    'عمولات موظفين': 'عمولة موظف',
+    'مسحوبات': 'مسحوبات',
+    'سلف': 'سلفة',
+    'تسديد مستحقات': 'تسديد مستحقات',
+    'مبالغ تحت التسوية': 'مبلغ تحت التسوية',
+    'تحت التسوية': 'تحت التسوية'
+  };
+
+  function typeDisplayName(t) {
+    return TYPE_SINGULAR[t] || t;
+  }
+
+  function getDetailOptionsForType(type) {
+    if (type === 'عمولات') {
+      return ['إيجار', 'بيع', 'بدل', 'إدارة أملاك', 'أخرى'];
+    }
+    if (type === 'مصاريف') {
+      const defaults = ['شحن رصيد هاتف', 'شحن رصيد إعلانات', 'إيجار مكتب', 'إقامة', 'إنترنت وراوتر', 'ضيافة ومستلزمات'];
+      const seen = new Set(defaults);
+      const dynamic = [];
+      state.transactions.forEach((tx) => {
+        if (tx.type !== 'مصاريف' || !tx.description) return;
+        let clean = tx.description
+          .replace(/[\r\n]+/g, ' ')
+          .replace(/^(مصروفات|مصاريف|مصروف|حساب|دفع)\s+/g, '')
+          .trim();
+        if (tx.employee) {
+          clean = clean.replace(new RegExp(`\\s*(لـ?|من)\\s*${tx.employee.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}.*$`), '').trim();
+          clean = clean.replace(new RegExp(`\\s*${tx.employee.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`), '').trim();
+        }
+        if (clean.length >= 2 && clean.length <= 36 && !seen.has(clean) && clean !== 'أخرى') {
+          seen.add(clean);
+          dynamic.push(clean);
+        }
+      });
+      return [...defaults, ...dynamic.slice(0, 20), 'أخرى'];
+    }
+    if (type === 'اعلانات') {
+      const defaults = ['شحن رصيد إعلانات', 'فورسيل', 'إعلان ممول'];
+      const seen = new Set(defaults);
+      const dynamic = [];
+      state.transactions.forEach((tx) => {
+        if (tx.type !== 'اعلانات' || !tx.description) return;
+        let clean = tx.description.replace(/[\r\n]+/g, ' ').replace(/^(اعلانات|إعلانات|إعلان|اعلان)\s+/g, '').trim();
+        if (clean.length >= 2 && clean.length <= 36 && !seen.has(clean) && clean !== 'أخرى') {
+          seen.add(clean);
+          dynamic.push(clean);
+        }
+      });
+      return [...defaults, ...dynamic.slice(0, 12), 'أخرى'];
+    }
+    return null; // أنواع لا تحتاج تفصيلاً مثل مسحوبات، إيداع شركاء، سلف...
+  }
+
+  function updateDetailSelect(type) {
+    const group = $('#tx-detail-group');
+    const sel = $('#tx-detail');
+    if (!group || !sel) return;
+    const opts = getDetailOptionsForType(type);
+    if (!opts) {
+      group.hidden = true;
+      sel.innerHTML = '';
+      return;
+    }
+    const prev = sel.value;
+    sel.innerHTML = opts.map((o) => `<option value="${esc(o)}">${esc(o)}</option>`).join('');
+    if (opts.includes(prev)) sel.value = prev;
+    group.hidden = false;
+  }
+
+  function updateTypeSelectColor() {
+    const sel = $('#tx-type');
+    if (!sel) return;
+    const dir = Engine.getDrCr(sel.value);
+    sel.classList.remove('type-inflow', 'type-outflow');
+    if (dir === 'مدين') sel.classList.add('type-inflow');
+    else if (dir === 'دائن') sel.classList.add('type-outflow');
+  }
+
+  function buildAutoTitle() {
+    const isEdit = Boolean($('#tx-row-number').value);
+    const manualDesc = ($('#tx-description').value || '').trim();
+    if (isEdit && manualDesc) return manualDesc;
+
+    const type = $('#tx-type').value;
+    const singular = typeDisplayName(type);
+    const dir = Engine.getDrCr(type);
+    const detailGroup = $('#tx-detail-group');
+    const detailVal = detailGroup && !detailGroup.hidden ? ($('#tx-detail').value || '').trim() : '';
+    const detailPart = detailVal && detailVal !== 'أخرى' ? detailVal : '';
+    const emp = ($('#tx-employee').value || '').trim();
+
+    const parts = [singular];
+    if (detailPart) parts.push(detailPart);
+    if (emp) {
+      parts.push(dir === 'مدين' ? `من ${emp}` : `ل${emp}`);
+    }
+    if (manualDesc) parts.push(manualDesc);
+    return parts.join(' ').replace(/\s+/g, ' ').trim();
+  }
+
   function populateSelects() {
-    // نوع المعاملة في النموذج والفلتر
+    // نوع المعاملة في النموذج والفلتر (بالمفرد وملوّن أخضر للوارد وأحمر للمنصرف)
     const txTypeSel = $('#tx-type');
     const filterTypeSel = $('#filter-type');
     const curFilterType = filterTypeSel.value;
 
     txTypeSel.innerHTML = Engine.ALL_TYPES.map((t) => {
       const dir = Engine.getDrCr(t);
-      const tag = dir === 'مدين' ? ' (+ وارد)' : (dir === 'دائن' ? ' (- منصرف)' : '');
-      return `<option value="${esc(t)}">${esc(t)}${tag}</option>`;
+      const color = dir === 'مدين' ? '#059669' : (dir === 'دائن' ? '#E11D48' : '');
+      const style = color ? ` style="color:${color};font-weight:600;"` : '';
+      return `<option value="${esc(t)}"${style}>${esc(typeDisplayName(t))}</option>`;
     }).join('');
 
     filterTypeSel.innerHTML = '<option value="">كل الأنواع</option>' +
-      Engine.ALL_TYPES.map((t) => `<option value="${esc(t)}">${esc(t)}</option>`).join('');
+      Engine.ALL_TYPES.map((t) => `<option value="${esc(t)}">${esc(typeDisplayName(t))}</option>`).join('');
     filterTypeSel.value = curFilterType;
 
     // الموظفين في النموذج والفلتر
@@ -550,7 +659,7 @@
             <div>
               <p class="tx-desc">${esc(tx.description || 'بدون بيان')}</p>
               <div class="tx-badges">
-                <span class="badge ${typeBadgeCls}">${esc(tx.type)}</span>
+                <span class="badge ${typeBadgeCls}">${esc(typeDisplayName(tx.type))}</span>
                 <span class="badge">${esc(partnerDisplayName(tx.partner))} (${pctLabel})</span>
                 ${tx.employee ? `<span class="badge">${esc(tx.employee)}</span>` : ''}
                 ${tx.isCustomPct ? `<span class="badge badge-warn">نسبة مخصصة</span>` : ''}
@@ -938,6 +1047,15 @@
     $('#prev-drcr').textContent = drCr === 'مدين' ? 'مدين (+ وارد)' : (drCr === 'دائن' ? 'دائن (- منصرف)' : 'تحت التسوية');
     $('#prev-share-a').textContent = Engine.formatMoney(amount * pctA);
     $('#prev-share-b').textContent = Engine.formatMoney(amount * (1 - pctA));
+
+    updateTypeSelectColor();
+    const titleBar = $('#tx-auto-title-bar');
+    const titlePrev = $('#tx-auto-title-preview');
+    if (titleBar && titlePrev) {
+      const autoTitle = buildAutoTitle();
+      titlePrev.textContent = autoTitle;
+      titleBar.hidden = !autoTitle;
+    }
   }
 
   function openTxDialog(prefillType = '', editRowNumber = null) {
@@ -957,6 +1075,7 @@
       $('#tx-row-number').value = tx.rowNumber;
       $('#tx-amount').value = tx.amount;
       $('#tx-type').value = tx.type;
+      updateDetailSelect(tx.type);
       $('#tx-description').value = tx.description;
       $('#tx-employee').value = tx.employee || '';
       $('#tx-date').value = tx.date;
@@ -973,6 +1092,7 @@
       $('#tx-date').value = Engine.formatNow();
       $('#tx-custom-pct').value = '50';
       if (prefillType) $('#tx-type').value = prefillType;
+      updateDetailSelect($('#tx-type').value);
     }
 
     const txErr = $('#tx-form-error');
@@ -1274,10 +1394,16 @@
       $(sel).addEventListener('change', renderLedger);
     });
 
-    // معاينة النموذج المباشرة + التزامن الذكي بين نسبة أ ونسبة ب والشريك
-    ['#tx-amount', '#tx-type'].forEach((sel) => {
-      $(sel).addEventListener('input', () => updateLivePreview('init'));
-      $(sel).addEventListener('change', () => updateLivePreview('init'));
+    // معاينة النموذج المباشرة + التزامن الذكي بين نوع المعاملة والتفصيل والعنوان التلقائي
+    $('#tx-type').addEventListener('change', () => {
+      updateDetailSelect($('#tx-type').value);
+      updateLivePreview('init');
+    });
+    ['#tx-amount', '#tx-detail', '#tx-description', '#tx-employee'].forEach((sel) => {
+      const el = $(sel);
+      if (!el) return;
+      el.addEventListener('input', () => updateLivePreview('init'));
+      el.addEventListener('change', () => updateLivePreview('init'));
     });
     $('#tx-custom-pct').addEventListener('input', () => updateLivePreview('a'));
     $('#tx-custom-pct').addEventListener('change', () => updateLivePreview('a'));
@@ -1310,7 +1436,7 @@
     $('#tx-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       const amount = parseFloat(normalizeDigits($('#tx-amount').value || '').replace(/,/g, ''));
-      const description = ($('#tx-description').value || '').trim();
+      const description = buildAutoTitle();
       const type = $('#tx-type').value;
       const employee = $('#tx-employee').value;
       const date = ($('#tx-date').value || '').trim() || Engine.formatNow();

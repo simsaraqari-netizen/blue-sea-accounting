@@ -212,9 +212,9 @@
             <h2 class="card-title">تسجيل سريع</h2>
           </div>
           <div class="quick-grid" id="quick-actions">
-            <button type="button" class="quick-btn" data-quick-type="عمولات">+ عمولات</button>
-            <button type="button" class="quick-btn" data-quick-type="مصاريف">+ مصاريف</button>
-            <button type="button" class="quick-btn" data-quick-type="اعلانات">+ إعلانات</button>
+            <button type="button" class="quick-btn" data-quick-type="عمولات">+ عمولة</button>
+            <button type="button" class="quick-btn" data-quick-type="مصاريف">+ مصروف</button>
+            <button type="button" class="quick-btn" data-quick-type="اعلانات">+ إعلان</button>
             <button type="button" class="quick-btn" data-quick-type="عمولات موظفين">+ عمولة موظف</button>
             <button type="button" class="quick-btn" data-quick-type="سلف">+ سلفة</button>
             <button type="button" class="quick-btn" data-quick-type="مسحوبات">+ مسحوبات</button>
@@ -353,16 +353,16 @@
             <label for="tx-type">نوع المعاملة <span aria-hidden="true">*</span></label>
             <select id="tx-type" name="type" required></select>
           </div>
-          <div class="form-group">
-            <label for="tx-date">التاريخ والوقت</label>
-            <input type="text" id="tx-date" name="date" dir="ltr" placeholder="dd-MM-yyyy HH:mm">
+          <div class="form-group" id="tx-detail-group" hidden>
+            <label for="tx-detail">التفصيل</label>
+            <select id="tx-detail" name="detail"></select>
           </div>
         </div>
 
-        <div class="tx-grid-2">
+        <div class="tx-grid-3">
           <div class="form-group">
-            <label for="tx-description">البيان / التفاصيل <span aria-hidden="true">*</span></label>
-            <input type="text" id="tx-description" name="description" placeholder="مثال: عمولة تأجير شقة..." required enterkeyhint="next">
+            <label for="tx-description">البيان</label>
+            <input type="text" id="tx-description" name="description" placeholder="مثال: شقة الجابرية أو شهر 7 (اختياري)" enterkeyhint="next">
           </div>
           <div class="form-group">
             <label for="tx-employee">الموظف (اختياري)</label>
@@ -370,6 +370,15 @@
               <option value="">— بدون موظف —</option>
             </select>
           </div>
+          <div class="form-group">
+            <label for="tx-date">التاريخ والوقت</label>
+            <input type="text" id="tx-date" name="date" dir="ltr" placeholder="dd-MM-yyyy HH:mm">
+          </div>
+        </div>
+
+        <div id="tx-auto-title-bar" class="auto-title-bar" hidden>
+          <span>عنوان الحركة التلقائي:</span>
+          <strong id="tx-auto-title-preview"></strong>
         </div>
 
         <div class="tx-divider"></div>

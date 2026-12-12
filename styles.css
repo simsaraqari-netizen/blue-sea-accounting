@@ -1149,6 +1149,35 @@ dialog.fullpage-dialog[open] {
   margin: 10px 0 14px;
 }
 
+select.type-inflow {
+  color: var(--success) !important;
+  border-color: var(--success) !important;
+  font-weight: 700;
+}
+select.type-outflow {
+  color: var(--danger) !important;
+  border-color: var(--danger) !important;
+  font-weight: 700;
+}
+
+.auto-title-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 7px 10px;
+  margin-bottom: 10px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+.auto-title-bar strong {
+  color: var(--text);
+  font-size: 0.84rem;
+}
+
 .pct-inline-row {
   display: grid;
   grid-template-columns: 1fr 1fr;
