@@ -766,6 +766,19 @@
       if (rest && rest.length <= 24) detectedDetail = rest;
     }
 
+    const metaParts = [
+      `<span>${esc(partnerDisplayName(tx.partner))} (${pctLabel})</span>`
+    ];
+    if (state.permissions.canViewPartnerA) {
+      metaParts.push(`<span>ابوادم: ${Engine.formatMoney(tx.shareA)}</span>`);
+      metaParts.push(`<span>ابوبسام: ${Engine.formatMoney(tx.shareB)}</span>`);
+    }
+    if (state.permissions.canViewReports) {
+      metaParts.push(`<span>المتبقي لأبوبسام: <strong>${Engine.formatMoney(tx.balanceB)}</strong></span>`);
+    }
+    if (tx.isCustomPct) metaParts.push(`<span class="badge badge-warn">نسبة مخصصة</span>`);
+    if (tx.hasDrCrMismatch) metaParts.push(`<span class="badge badge-warn">تعارض دائن/مدين</span>`);
+
     return `
       <article class="tx-item">
         <div class="tx-upper">
@@ -776,23 +789,17 @@
               <div class="tx-badges">
                 <span class="badge ${typeBadgeCls}">${esc(singularType)}</span>
                 ${detectedDetail ? `<span class="badge">${esc(detectedDetail)}</span>` : ''}
+                ${tx.employee ? `<span class="badge">${esc(tx.employee)}</span>` : ''}
               </div>
               <div class="tx-amount ${amtCls}">${sign}${Engine.formatMoney(tx.amount)}</div>
             </div>
-            <div class="tx-row-split">
-              <span>${esc(partnerDisplayName(tx.partner))} (${pctLabel})</span>
-              ${tx.employee ? `<span>• ${esc(tx.employee)}</span>` : ''}
-              ${tx.isCustomPct ? `<span class="badge badge-warn">نسبة مخصصة</span>` : ''}
-              ${tx.hasDrCrMismatch ? `<span class="badge badge-warn">تعارض دائن/مدين</span>` : ''}
-            </div>
           </div>
         </div>
+        <div class="tx-row-meta">
+          ${metaParts.join(' <span class="tx-sep">|</span> ')}
+        </div>
         <div class="tx-footer">
-          <div>
-            <span>${esc(tx.date)}</span>
-            ${state.permissions.canViewCashbox ? ` • <span>الصندوق: <strong>${Engine.formatMoney(tx.cashbox)}</strong></span>` : ''}
-            ${state.permissions.canViewPartnerA ? ` • <span>ابوادم: ${Engine.formatMoney(tx.shareA)} | ابوبسام: ${Engine.formatMoney(tx.shareB)}</span>` : ''}
-          </div>
+          <span>${esc(tx.date)}</span>
           <div class="tx-actions">
             ${state.permissions.canEdit ? `<button type="button" class="tx-ico-btn" data-edit-row="${tx.rowNumber}" aria-label="تعديل" title="تعديل">${EDIT_ICO}</button>` : ''}
             ${state.permissions.canDelete ? `<button type="button" class="tx-ico-btn danger" data-delete-row="${tx.rowNumber}" aria-label="حذف" title="حذف">${DEL_ICO}</button>` : ''}

@@ -4,9 +4,9 @@
   --brand-accent-hover: #1D4ED8;
   --brand-soft: #EFF6FF;
   --brand-border: #BFDBFE;
-  --bg: #F8FAFC;
+  --bg: #ECEFF3;
   --surface: #FFFFFF;
-  --surface-subtle: #F1F5F9;
+  --surface-subtle: #E2E7EE;
   --text: #0F172A;
   --text-secondary: #334155;
   --text-muted: #64748B;
@@ -627,7 +627,17 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+}
+
+.tx-amount {
+  font-weight: 700;
+  font-size: 1.02rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  direction: ltr;
+  margin-inline-start: auto;
+  flex-shrink: 0;
 }
 
 .tx-row-split {
@@ -639,6 +649,42 @@ body {
   color: var(--text-muted);
 }
 
+/* Clean transparent section wrapper so transaction cards stand directly on gray canvas */
+.tx-section {
+  width: 100%;
+  background: transparent;
+  border: none;
+  padding: 0;
+  margin-block-end: 16px;
+}
+
+.tx-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-block-end: 10px;
+  padding-inline: 2px;
+  flex-wrap: wrap;
+}
+
+.tx-row-meta {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 0.74rem;
+  color: var(--text-secondary);
+  padding-top: 7px;
+  border-top: 1px solid var(--border);
+}
+
+.tx-sep {
+  color: var(--border-strong);
+  font-weight: 700;
+}
+
 .tx-footer {
   width: 100%;
   display: flex;
@@ -648,8 +694,8 @@ body {
   font-size: 0.74rem;
   color: var(--text-muted);
   padding-top: 6px;
-  border-top: 1px solid var(--border);
-  flex-wrap: wrap;
+  border-top: 1px dashed var(--border);
+  flex-wrap: nowrap;
 }
 
 .tx-top {
