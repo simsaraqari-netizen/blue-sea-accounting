@@ -344,36 +344,31 @@
       <form id="tx-form" class="tx-full-form" novalidate>
         <input type="hidden" id="tx-row-number" name="rowNumber">
 
-        <div class="tx-grid-3">
-          <div class="form-group">
-            <label for="tx-amount">المبلغ <span aria-hidden="true">*</span></label>
-            <input type="text" id="tx-amount" name="amount" inputmode="decimal" placeholder="0.00" required enterkeyhint="next">
-          </div>
-          <div class="form-group">
-            <label for="tx-type">نوع المعاملة <span aria-hidden="true">*</span></label>
-            <select id="tx-type" name="type" required></select>
-          </div>
-          <div class="form-group" id="tx-detail-group" hidden>
-            <label for="tx-detail">التفصيل</label>
-            <select id="tx-detail" name="detail"></select>
-          </div>
+        <div class="form-group">
+          <label for="tx-amount">المبلغ <span aria-hidden="true">*</span></label>
+          <input type="text" id="tx-amount" name="amount" inputmode="decimal" placeholder="0.00" required enterkeyhint="next">
         </div>
 
-        <div class="tx-grid-3">
-          <div class="form-group">
-            <label for="tx-description">البيان</label>
-            <input type="text" id="tx-description" name="description" placeholder="مثال: شقة الجابرية أو شهر 7 (اختياري)" enterkeyhint="next">
-          </div>
-          <div class="form-group">
-            <label for="tx-employee">الموظف (اختياري)</label>
-            <select id="tx-employee" name="employee">
-              <option value="">— بدون موظف —</option>
-            </select>
-          </div>
-          <div class="form-group">
-            <label for="tx-date">التاريخ والوقت</label>
-            <input type="text" id="tx-date" name="date" dir="ltr" placeholder="dd-MM-yyyy HH:mm">
-          </div>
+        <div class="form-group">
+          <label for="tx-type">نوع المعاملة <span aria-hidden="true">*</span></label>
+          <select id="tx-type" name="type" required></select>
+        </div>
+
+        <div class="form-group" id="tx-detail-group" hidden>
+          <label for="tx-detail">التفصيل</label>
+          <select id="tx-detail" name="detail"></select>
+        </div>
+
+        <div class="form-group">
+          <label for="tx-employee">الموظف (اختياري)</label>
+          <select id="tx-employee" name="employee">
+            <option value="">— بدون موظف —</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="tx-description">البيان</label>
+          <textarea id="tx-description" name="description" class="auto-grow-textarea" rows="1" placeholder="مثال: شقة الجابرية أو شهر 7 (يتمدد تلقائياً حتى 5 أسطر)"></textarea>
         </div>
 
         <div id="tx-auto-title-bar" class="auto-title-bar" hidden>
@@ -381,67 +376,72 @@
           <strong id="tx-auto-title-preview"></strong>
         </div>
 
+        <div class="form-group">
+          <label for="tx-date">التاريخ والوقت</label>
+          <input type="text" id="tx-date" name="date" dir="ltr" placeholder="dd-MM-yyyy HH:mm">
+        </div>
+
         <div class="tx-divider"></div>
 
-        <div class="tx-grid-2">
-          <fieldset class="radio-group">
-            <legend>الشريك المسؤول <span aria-hidden="true">*</span></legend>
-            <div class="radio-pills">
-              <div class="radio-pill">
-                <input type="radio" id="partner-both" name="partner" value="كلاهما" checked>
-                <label for="partner-both">كلاهما<small>50% / 50%</small></label>
-              </div>
-              <div class="radio-pill">
-                <input type="radio" id="partner-a" name="partner" value="أ">
-                <label for="partner-a">ابوادم<small>100%</small></label>
-              </div>
-              <div class="radio-pill">
-                <input type="radio" id="partner-b" name="partner" value="ب">
-                <label for="partner-b">ابوبسام<small>100%</small></label>
-              </div>
+        <fieldset class="radio-group">
+          <legend>الشريك المسؤول <span aria-hidden="true">*</span></legend>
+          <div class="radio-pills">
+            <div class="radio-pill">
+              <input type="radio" id="partner-both" name="partner" value="كلاهما" checked>
+              <label for="partner-both">كلاهما<small>50% / 50%</small></label>
             </div>
-          </fieldset>
+            <div class="radio-pill">
+              <input type="radio" id="partner-a" name="partner" value="أ">
+              <label for="partner-a">ابوادم<small>100%</small></label>
+            </div>
+            <div class="radio-pill">
+              <input type="radio" id="partner-b" name="partner" value="ب">
+              <label for="partner-b">ابوبسام<small>100%</small></label>
+            </div>
+          </div>
+        </fieldset>
 
-          <div class="form-group">
-            <label for="tx-custom-pct">توزيع النسبة (100%)</label>
-            <div class="pct-inline-row">
-              <div class="pct-box">
-                <span>ابوادم %</span>
-                <input type="text" id="tx-custom-pct" name="customPct" inputmode="decimal" value="50" placeholder="50">
-              </div>
-              <div class="pct-box">
-                <span>ابوبسام %</span>
-                <input type="text" id="tx-partner-b-pct" inputmode="decimal" value="50" placeholder="50">
-              </div>
+        <div class="form-group">
+          <label for="tx-custom-pct">توزيع النسبة (100%)</label>
+          <div class="pct-inline-row">
+            <div class="pct-box">
+              <span>ابوادم %</span>
+              <input type="text" id="tx-custom-pct" name="customPct" inputmode="decimal" value="50" placeholder="50">
             </div>
-            <div class="pct-presets">
-              <button type="button" class="btn-sm" data-pct-preset="50">50 / 50</button>
-              <button type="button" class="btn-sm" data-pct-preset="20">20 / 80</button>
-              <button type="button" class="btn-sm" data-pct-preset="100">100 / 0</button>
-              <button type="button" class="btn-sm" data-pct-preset="0">0 / 100</button>
+            <div class="pct-box">
+              <span>ابوبسام %</span>
+              <input type="text" id="tx-partner-b-pct" inputmode="decimal" value="50" placeholder="50">
             </div>
+          </div>
+          <div class="pct-presets">
+            <button type="button" class="btn-sm" data-pct-preset="50">50 / 50</button>
+            <button type="button" class="btn-sm" data-pct-preset="20">20 / 80</button>
+            <button type="button" class="btn-sm" data-pct-preset="100">100 / 0</button>
+            <button type="button" class="btn-sm" data-pct-preset="0">0 / 100</button>
           </div>
         </div>
 
         <div class="tx-divider"></div>
 
-        <div class="tx-grid-2" style="align-items:start;">
-          <div class="form-group">
-            <label for="tx-attachment">مرفق (صورة إيصال أو ملف PDF — اختياري)</label>
-            <input type="file" id="tx-attachment" name="attachment" accept="image/*,application/pdf">
-            <div id="tx-attachment-info" class="attachment-info" hidden>
-              <a id="tx-attachment-link" href="#" target="_blank" rel="noopener" style="color:var(--brand-accent);font-weight:600;">عرض المرفق الحالي</a>
-              <button type="button" class="btn-sm danger" id="btn-remove-attachment">إزالة المرفق</button>
-            </div>
+        <div class="form-group">
+          <label for="tx-attachment">الوسائط والمرفقات (حتى 10 صور أو ملفات PDF)</label>
+          <div class="media-dropzone" id="tx-media-box">
+            <input type="file" id="tx-attachment" name="attachment" accept="image/*,application/pdf" multiple class="visually-hidden">
+            <button type="button" class="media-add-trigger" id="btn-trigger-media">
+              <svg class="ico" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+              <span>اضغط لإضافة صور أو ملفات PDF</span>
+              <small id="tx-media-counter">(0 / 10)</small>
+            </button>
+            <div id="tx-media-grid" class="media-preview-grid" hidden></div>
           </div>
+        </div>
 
-          <div class="form-group">
-            <label>معاينة التوزيع</label>
-            <div class="split-preview" id="tx-live-preview" aria-live="polite" style="margin-block-end:0;">
-              <div>التوجيه<strong id="prev-drcr">مدين (+)</strong></div>
-              <div><span id="prev-label-a">نصيب ابوادم (50%)</span><strong id="prev-share-a">0.00</strong></div>
-              <div><span id="prev-label-b">نصيب ابوبسام (50%)</span><strong id="prev-share-b">0.00</strong></div>
-            </div>
+        <div class="form-group">
+          <label>معاينة التوزيع</label>
+          <div class="split-preview" id="tx-live-preview" aria-live="polite" style="margin-block-end:0;">
+            <div>التوجيه<strong id="prev-drcr">مدين (+)</strong></div>
+            <div><span id="prev-label-a">نصيب ابوادم (50%)</span><strong id="prev-share-a">0.00</strong></div>
+            <div><span id="prev-label-b">نصيب ابوبسام (50%)</span><strong id="prev-share-b">0.00</strong></div>
           </div>
         </div>
 

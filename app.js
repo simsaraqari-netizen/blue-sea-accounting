@@ -37,9 +37,56 @@
     analytics: null,
     activeView: 'dashboard',
     pendingDeleteRow: null,
-    removeAttachmentFlag: false,
+    mediaItems: [], // حتى 10 مرفقات: { kind: 'existing', url } أو { kind: 'new', name, mimeType, dataUrl, base64 }
     charts: {}
   };
+
+  function parseAttachmentUrls(raw) {
+    return String(raw || '').split(/[\r\n]+/).map((s) => s.trim()).filter(Boolean);
+  }
+
+  function autoGrowTextarea(el) {
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = Math.min(el.scrollHeight, 132) + 'px';
+  }
+
+  function renderMediaGrid() {
+    const grid = $('#tx-media-grid');
+    const counter = $('#tx-media-counter');
+    if (counter) counter.textContent = `(${state.mediaItems.length} / 10)`;
+    if (!grid) return;
+    if (!state.mediaItems.length) {
+      grid.hidden = true;
+      grid.innerHTML = '';
+      return;
+    }
+    grid.hidden = false;
+    grid.innerHTML = state.mediaItems.map((item, idx) => {
+      let inner = '';
+      if (item.kind === 'new') {
+        if (item.mimeType && item.mimeType.startsWith('image/')) {
+          inner = `<img src="${esc(item.dataUrl)}" alt="${esc(item.name)}">`;
+        } else {
+          inner = `<div class="media-tile-pdf">PDF<br>${esc((item.name || '').slice(0, 18))}</div>`;
+        }
+      } else {
+        const driveId = extractDriveFileId(item.url);
+        const thumb = driveId
+          ? `https://drive.google.com/thumbnail?id=${encodeURIComponent(driveId)}&sz=w240`
+          : (item.url.startsWith('data:image/') ? item.url : '');
+        inner = thumb
+          ? `<img src="${esc(thumb)}" alt="مرفق" onerror="this.style.display='none';this.nextElementSibling.style.display='block';"><div class="media-tile-pdf" style="display:none;">ملف</div>`
+          : `<div class="media-tile-pdf">PDF / ملف</div>`;
+      }
+      return `
+        <div class="media-tile">
+          ${inner}
+          <button type="button" class="media-remove-btn" data-remove-media="${idx}" aria-label="إزالة المرفق" title="إزالة">✕</button>
+        </div>
+      `;
+    }).join('');
+  }
 
   function readAttachmentFile(file) {
     return new Promise((resolve, reject) => {
@@ -214,7 +261,10 @@
         isCustomPct: d.customPartnerAPct !== '' && d.customPartnerAPct !== null && d.customPartnerAPct !== undefined,
         amount: Number(d.amount),
         type: d.type,
-        attachmentUrl: d.attachment ? d.attachment.dataUrl : ''
+        attachmentUrl: [
+          ...(Array.isArray(d.keptAttachmentUrls) ? d.keptAttachmentUrls : []),
+          ...(Array.isArray(d.attachments) ? d.attachments.map((a) => a.dataUrl).filter(Boolean) : [])
+        ].join('\n')
       });
       localStorage.setItem(STORAGE_KEYS.DEMO_TX, JSON.stringify(store.txs));
       return { ok: true, rowNumber: nextRow, message: 'تم حفظ الحركة (معاينة تجريبية)' };
@@ -236,7 +286,10 @@
         isCustomPct: d.customPartnerAPct !== '' && d.customPartnerAPct !== null && d.customPartnerAPct !== undefined,
         amount: Number(d.amount),
         type: d.type,
-        attachmentUrl: d.attachment ? d.attachment.dataUrl : (d.removeAttachment ? '' : (store.txs[idx].attachmentUrl || ''))
+        attachmentUrl: [
+          ...(Array.isArray(d.keptAttachmentUrls) ? d.keptAttachmentUrls : []),
+          ...(Array.isArray(d.attachments) ? d.attachments.map((a) => a.dataUrl).filter(Boolean) : [])
+        ].join('\n')
       };
       localStorage.setItem(STORAGE_KEYS.DEMO_TX, JSON.stringify(store.txs));
       return { ok: true, message: 'تم تعديل الحركة (معاينة تجريبية)' };
@@ -598,51 +651,44 @@
     return m2 ? m2[1] : '';
   }
 
-  function renderAttachmentSquare(url, desc) {
-    if (!url) return '';
-    const driveId = extractDriveFileId(url);
-    const isDataImg = url.startsWith('data:image/');
-    const isDataPdf = url.startsWith('data:application/pdf');
+  function renderAttachmentSquare(rawUrls, desc) {
+    const urls = parseAttachmentUrls(rawUrls);
+    if (!urls.length) return '';
+    const firstUrl = urls[0];
+    const driveId = extractDriveFileId(firstUrl);
+    const isDataImg = firstUrl.startsWith('data:image/');
+    const isDataPdf = firstUrl.startsWith('data:application/pdf');
     const thumbSrc = driveId
-      ? `https://drive.google.com/thumbnail?id=${encodeURIComponent(driveId)}&sz=w200`
-      : (isDataImg ? url : '');
+      ? `https://drive.google.com/thumbnail?id=${encodeURIComponent(driveId)}&sz=w240`
+      : (isDataImg ? firstUrl : '');
 
     return `
-      <button type="button" class="tx-media-square" data-preview-url="${esc(url)}" data-preview-title="${esc(desc || 'مرفق')}" aria-label="عرض المرفق" title="عرض المرفق">
+      <button type="button" class="tx-media-square" data-preview-urls="${esc(rawUrls)}" data-preview-title="${esc(desc || 'مرفق')}" aria-label="عرض المرفقات" title="عرض المرفقات (${urls.length})">
         ${thumbSrc
           ? `<img src="${esc(thumbSrc)}" alt="مرفق" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';"><span class="tx-media-fallback" style="display:none;">ملف</span>`
           : `<span class="tx-media-fallback">${isDataPdf ? 'PDF' : 'ملف'}</span>`}
+        ${urls.length > 1 ? `<span class="tx-media-count-badge">+${urls.length - 1}</span>` : ''}
       </button>
     `;
   }
 
-  function openAttachmentPreview(url, title) {
-    const dialog = $('#preview-dialog');
-    const body = $('#preview-dialog-body');
-    const titleEl = $('#preview-dialog-title');
-    const extLink = $('#preview-open-external');
-    if (!dialog || !body) return;
-
-    titleEl.textContent = title || 'معاينة المرفق';
-    extLink.href = url;
-
+  function renderSinglePreviewInto(container, url) {
     const driveId = extractDriveFileId(url);
     if (driveId) {
-      // تحميل فوري وسريع للصورة عالية الدقة بدلاً من iframe Google Drive الثقيل
       const imgUrl = `https://drive.google.com/thumbnail?id=${encodeURIComponent(driveId)}&sz=w1600`;
       const iframeUrl = `https://drive.google.com/file/d/${encodeURIComponent(driveId)}/preview`;
-      body.innerHTML = `
+      container.innerHTML = `
         <div id="preview-loader" style="text-align:center;padding:24px;font-size:0.84rem;color:var(--text-muted);">جارٍ تحميل المرفق...</div>
         <img id="preview-fast-img" class="preview-img" src="${esc(imgUrl)}" alt="معاينة المرفق" style="display:none;">
         <div style="text-align:center;margin-top:10px;">
           <button type="button" class="btn-sm" id="btn-switch-pdf-viewer">عرض بملف PDF / عارض Google الكامل</button>
         </div>
       `;
-      const img = $('#preview-fast-img');
-      const loader = $('#preview-loader');
-      const switchBtn = $('#btn-switch-pdf-viewer');
+      const img = container.querySelector('#preview-fast-img');
+      const loader = container.querySelector('#preview-loader');
+      const switchBtn = container.querySelector('#btn-switch-pdf-viewer');
       const loadIframe = () => {
-        body.innerHTML = `<iframe class="preview-frame" src="${esc(iframeUrl)}" allow="autoplay"></iframe>`;
+        container.innerHTML = `<iframe class="preview-frame" src="${esc(iframeUrl)}" allow="autoplay"></iframe>`;
       };
       img.addEventListener('load', () => {
         if (loader) loader.remove();
@@ -651,12 +697,50 @@
       img.addEventListener('error', loadIframe);
       if (switchBtn) switchBtn.addEventListener('click', loadIframe);
     } else if (url.startsWith('data:image/')) {
-      body.innerHTML = `<img class="preview-img" src="${esc(url)}" alt="معاينة المرفق">`;
+      container.innerHTML = `<img class="preview-img" src="${esc(url)}" alt="معاينة المرفق">`;
     } else if (url.startsWith('data:application/pdf')) {
-      body.innerHTML = `<iframe class="preview-frame" src="${esc(url)}"></iframe>`;
+      container.innerHTML = `<iframe class="preview-frame" src="${esc(url)}"></iframe>`;
     } else {
-      body.innerHTML = `<p style="text-align:center;color:var(--text-muted);">اضغط على «فتح خارجي» لعرض الملف.</p>`;
+      container.innerHTML = `<p style="text-align:center;color:var(--text-muted);">اضغط على «فتح خارجي» لعرض الملف.</p>`;
     }
+  }
+
+  function openAttachmentPreview(rawUrls, title) {
+    const urls = parseAttachmentUrls(rawUrls);
+    if (!urls.length) return;
+    const dialog = $('#preview-dialog');
+    const body = $('#preview-dialog-body');
+    const titleEl = $('#preview-dialog-title');
+    const extLink = $('#preview-open-external');
+    if (!dialog || !body) return;
+
+    titleEl.textContent = (title || 'معاينة المرفق') + (urls.length > 1 ? ` (${urls.length} مرفقات)` : '');
+    body.innerHTML = `<div id="preview-stage"></div>` + (urls.length > 1
+      ? `<div class="preview-gallery-thumbs" id="preview-gallery-thumbs"></div>`
+      : '');
+
+    const stage = $('#preview-stage');
+    const showIndex = (idx) => {
+      const targetUrl = urls[idx] || urls[0];
+      extLink.href = targetUrl;
+      renderSinglePreviewInto(stage, targetUrl);
+      $$('#preview-gallery-thumbs .preview-gallery-thumb').forEach((b, i) => b.classList.toggle('active', i === idx));
+    };
+
+    if (urls.length > 1) {
+      const thumbsEl = $('#preview-gallery-thumbs');
+      thumbsEl.innerHTML = urls.map((u, idx) => {
+        const dId = extractDriveFileId(u);
+        const tSrc = dId ? `https://drive.google.com/thumbnail?id=${encodeURIComponent(dId)}&sz=w160` : (u.startsWith('data:image/') ? u : '');
+        return `<button type="button" class="preview-gallery-thumb ${idx === 0 ? 'active' : ''}" data-gallery-idx="${idx}">${tSrc ? `<img src="${esc(tSrc)}" alt="">` : `${idx + 1}`}</button>`;
+      }).join('');
+      thumbsEl.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-gallery-idx]');
+        if (b) showIndex(Number(b.dataset.galleryIdx));
+      });
+    }
+
+    showIndex(0);
     dialog.showModal();
   }
 
@@ -1096,10 +1180,7 @@
     const form = $('#tx-form');
     form.reset();
     $('#tx-row-number').value = '';
-    state.removeAttachmentFlag = false;
-    const attInfo = $('#tx-attachment-info');
-    const attLink = $('#tx-attachment-link');
-    if (attInfo) attInfo.hidden = true;
+    state.mediaItems = [];
 
     if (editRowNumber) {
       const tx = state.transactions.find((t) => t.rowNumber === Number(editRowNumber));
@@ -1116,10 +1197,7 @@
       const rad = document.querySelector(`input[name="partner"][value="${CSS.escape(tx.partner)}"]`);
       if (rad) rad.checked = true;
       $('#tx-custom-pct').value = String(Math.round(tx.partnerAPct * 100));
-      if (tx.attachmentUrl && attInfo && attLink) {
-        attLink.href = tx.attachmentUrl;
-        attInfo.hidden = false;
-      }
+      state.mediaItems = parseAttachmentUrls(tx.attachmentUrl).map((url) => ({ kind: 'existing', url }));
     } else {
       $('#tx-dialog-title').textContent = 'تسجيل حركة مالية جديدة';
       $('#tx-submit-btn').textContent = 'حفظ ومزامنة مع الشيت';
@@ -1129,6 +1207,8 @@
       updateDetailSelect($('#tx-type').value);
     }
 
+    renderMediaGrid();
+    autoGrowTextarea($('#tx-description'));
     const txErr = $('#tx-form-error');
     if (txErr) { txErr.textContent = ''; txErr.hidden = true; }
     updateLivePreview('init');
@@ -1456,13 +1536,47 @@
       });
     });
 
-    const removeAttBtn = $('#btn-remove-attachment');
-    if (removeAttBtn) {
-      removeAttBtn.addEventListener('click', () => {
-        state.removeAttachmentFlag = true;
-        $('#tx-attachment').value = '';
-        $('#tx-attachment-info').hidden = true;
-        showToast('سيتم إزالة المرفق عند الحفظ');
+    // تمدد بوكس البيان تلقائياً حتى 5 أسطر
+    const descArea = $('#tx-description');
+    if (descArea) descArea.addEventListener('input', () => autoGrowTextarea(descArea));
+
+    // إدارة بوكس الوسائط المتعدد (حتى 10 صور أو ملفات PDF)
+    const triggerMediaBtn = $('#btn-trigger-media');
+    const attInputEl = $('#tx-attachment');
+    if (triggerMediaBtn && attInputEl) {
+      triggerMediaBtn.addEventListener('click', () => {
+        if (state.mediaItems.length >= 10) {
+          showToast('وصلت للحد الأقصى (10 مرفقات)', 'error');
+          return;
+        }
+        attInputEl.click();
+      });
+      attInputEl.addEventListener('change', async () => {
+        const files = Array.from(attInputEl.files || []);
+        attInputEl.value = '';
+        for (const f of files) {
+          if (state.mediaItems.length >= 10) {
+            showToast('تم الوصول للحد الأقصى (10 مرفقات)', 'error');
+            break;
+          }
+          try {
+            const read = await readAttachmentFile(f);
+            if (read) state.mediaItems.push({ kind: 'new', ...read });
+          } catch (err) {
+            showToast(err.message, 'error');
+          }
+        }
+        renderMediaGrid();
+      });
+    }
+    const mediaGridEl = $('#tx-media-grid');
+    if (mediaGridEl) {
+      mediaGridEl.addEventListener('click', (e) => {
+        const rm = e.target.closest('[data-remove-media]');
+        if (!rm) return;
+        const idx = Number(rm.dataset.removeMedia);
+        state.mediaItems.splice(idx, 1);
+        renderMediaGrid();
       });
     }
 
@@ -1477,8 +1591,6 @@
       const partner = (document.querySelector('input[name="partner"]:checked') || {}).value || 'كلاهما';
       const customRaw = normalizeDigits($('#tx-custom-pct').value || '');
       const rowNumber = $('#tx-row-number').value;
-      const attInput = $('#tx-attachment');
-      const attFile = attInput && attInput.files && attInput.files[0] ? attInput.files[0] : null;
 
       const txErr = $('#tx-form-error');
       const showTxError = (msg) => {
@@ -1502,21 +1614,29 @@
       if (customRaw !== '') {
         const pctNum = parseFloat(customRaw);
         if (isNaN(pctNum) || pctNum < 0 || pctNum > 100) {
-          showTxError('نسبة الشريك أ يجب أن تكون بين 0 و 100');
+          showTxError('نسبة ابوادم يجب أن تكون بين 0 و 100');
           return;
         }
         customPartnerAPct = pctNum / 100;
       }
 
+      const newMedia = state.mediaItems.filter((m) => m.kind === 'new');
+      const keptAttachmentUrls = state.mediaItems.filter((m) => m.kind === 'existing').map((m) => m.url);
+
       const btn = $('#tx-submit-btn');
       btn.disabled = true;
-      btn.textContent = attFile ? 'جارٍ رفع المرفق والحفظ...' : 'جارٍ الحفظ والمزامنة...';
+      btn.textContent = newMedia.length ? `جارٍ رفع ${newMedia.length} مرفق والحفظ...` : 'جارٍ الحفظ والمزامنة...';
       try {
-        const attachment = attFile ? await readAttachmentFile(attFile) : null;
+        const attachments = newMedia.map((a) => ({
+          name: a.name,
+          mimeType: a.mimeType,
+          base64: a.base64,
+          dataUrl: isLiveMode() ? undefined : a.dataUrl
+        }));
         const data = {
           amount, description, type, employee, date, partner, customPartnerAPct,
-          attachment: attachment ? { name: attachment.name, mimeType: attachment.mimeType, base64: attachment.base64, dataUrl: isLiveMode() ? undefined : attachment.dataUrl } : null,
-          removeAttachment: state.removeAttachmentFlag
+          attachments,
+          keptAttachmentUrls
         };
         if (rowNumber) {
           await apiCall('updateTransaction', { rowNumber: Number(rowNumber), data });
@@ -1540,8 +1660,8 @@
 
     // تفويض أحداث تعديل/حذف/معاينة مرفق/كشف موظف
     document.addEventListener('click', (e) => {
-      const prevBtn = e.target.closest('[data-preview-url]');
-      if (prevBtn) { openAttachmentPreview(prevBtn.dataset.previewUrl, prevBtn.dataset.previewTitle); return; }
+      const prevBtn = e.target.closest('[data-preview-urls]');
+      if (prevBtn) { openAttachmentPreview(prevBtn.dataset.previewUrls, prevBtn.dataset.previewTitle); return; }
 
       const editBtn = e.target.closest('[data-edit-row]');
       if (editBtn) { openTxDialog('', editBtn.dataset.editRow); return; }

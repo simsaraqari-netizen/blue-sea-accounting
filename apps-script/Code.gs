@@ -523,8 +523,29 @@ function writeTransactionToRow(sheet, row, data) {
   // ضمان وجود معادلات H, I, L في هذا الصف
   ensureRowFormulas(sheet, row, false);
 
-  // حفظ المرفق (صورة أو PDF) في Google Drive ووضع رابطه في العمود M (13)
-  if (data.attachment && data.attachment.base64) {
+  // حفظ المرفقات (حتى 10 صور أو ملفات PDF) في Google Drive ووضع روابطها في العمود M (13) مفصولة بسطر جديد
+  const hasNewArr = Array.isArray(data.attachments) && data.attachments.length > 0;
+  const hasKeptArr = Array.isArray(data.keptAttachmentUrls);
+  if (hasNewArr || hasKeptArr) {
+    if (!String(sheet.getRange(1, 13).getDisplayValue()).trim()) {
+      sheet.getRange(1, 13).setValue('المرفق');
+    }
+    const finalUrls = hasKeptArr ? data.keptAttachmentUrls.filter(Boolean) : [];
+    if (hasNewArr) {
+      const limit = Math.max(0, 10 - finalUrls.length);
+      for (let idx = 0; idx < Math.min(data.attachments.length, limit); idx++) {
+        const att = data.attachments[idx];
+        if (att && att.base64) {
+          finalUrls.push(saveAttachmentToDrive(att, row, desc));
+        }
+      }
+    }
+    if (finalUrls.length > 0) {
+      sheet.getRange(row, 13).setValue(finalUrls.join('\n'));
+    } else {
+      sheet.getRange(row, 13).clearContent();
+    }
+  } else if (data.attachment && data.attachment.base64) {
     if (!String(sheet.getRange(1, 13).getDisplayValue()).trim()) {
       sheet.getRange(1, 13).setValue('المرفق');
     }
