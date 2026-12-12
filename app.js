@@ -1786,6 +1786,7 @@
       if (label) label.textContent = isDark ? 'الوضع النهاري' : 'الوضع الليلي';
     });
     if (window.Chart) {
+      window.Chart.defaults.font.family = "'Cairo', sans-serif";
       window.Chart.defaults.color = isDark ? '#CBD5E1' : '#334155';
       window.Chart.defaults.borderColor = isDark ? '#1F2937' : '#E2E8F0';
       if (state.activeView === 'reports' && state.permissions.canViewReports && state.analytics) {
