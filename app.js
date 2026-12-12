@@ -531,29 +531,31 @@
 
     return `
       <article class="tx-item">
-        <div class="tx-top">
-          <div>
-            <p class="tx-desc">${esc(tx.description || 'بدون بيان')}</p>
-            <div class="tx-badges">
-              <span class="badge ${typeBadgeCls}">${esc(tx.type)}</span>
-              <span class="badge">${esc(partnerDisplayName(tx.partner))} (${pctLabel})</span>
-              ${tx.employee ? `<span class="badge">${esc(tx.employee)}</span>` : ''}
-              ${tx.isCustomPct ? `<span class="badge badge-warn">نسبة مخصصة</span>` : ''}
-              ${tx.hasDrCrMismatch ? `<span class="badge badge-warn">تعارض دائن/مدين</span>` : ''}
+        ${tx.attachmentUrl ? renderAttachmentSquare(tx.attachmentUrl, tx.description) : ''}
+        <div class="tx-content">
+          <div class="tx-top">
+            <div>
+              <p class="tx-desc">${esc(tx.description || 'بدون بيان')}</p>
+              <div class="tx-badges">
+                <span class="badge ${typeBadgeCls}">${esc(tx.type)}</span>
+                <span class="badge">${esc(partnerDisplayName(tx.partner))} (${pctLabel})</span>
+                ${tx.employee ? `<span class="badge">${esc(tx.employee)}</span>` : ''}
+                ${tx.isCustomPct ? `<span class="badge badge-warn">نسبة مخصصة</span>` : ''}
+                ${tx.hasDrCrMismatch ? `<span class="badge badge-warn">تعارض دائن/مدين</span>` : ''}
+              </div>
             </div>
+            <div class="tx-amount ${amtCls}">${sign}${Engine.formatMoney(tx.amount)}</div>
           </div>
-          <div class="tx-amount ${amtCls}">${sign}${Engine.formatMoney(tx.amount)}</div>
-        </div>
-        <div class="tx-footer">
-          <div>
-            <span>${esc(tx.date)}</span>
-            ${state.permissions.canViewReports ? ` • <span>الصندوق: <strong>${Engine.formatMoney(tx.cashbox)}</strong></span>` : ''}
-            ${state.permissions.canViewPartnerA ? ` • <span>ابوادم: ${Engine.formatMoney(tx.shareA)} | ابوبسام: ${Engine.formatMoney(tx.shareB)}</span>` : ''}
-          </div>
-          <div class="tx-actions">
-            ${tx.attachmentUrl ? renderAttachmentSquare(tx.attachmentUrl, tx.description) : ''}
-            ${state.permissions.canEdit ? `<button type="button" class="tx-ico-btn" data-edit-row="${tx.rowNumber}" aria-label="تعديل" title="تعديل">${EDIT_ICO}</button>` : ''}
-            ${state.permissions.canDelete ? `<button type="button" class="tx-ico-btn danger" data-delete-row="${tx.rowNumber}" aria-label="حذف" title="حذف">${DEL_ICO}</button>` : ''}
+          <div class="tx-footer">
+            <div>
+              <span>${esc(tx.date)}</span>
+              ${state.permissions.canViewReports ? ` • <span>الصندوق: <strong>${Engine.formatMoney(tx.cashbox)}</strong></span>` : ''}
+              ${state.permissions.canViewPartnerA ? ` • <span>ابوادم: ${Engine.formatMoney(tx.shareA)} | ابوبسام: ${Engine.formatMoney(tx.shareB)}</span>` : ''}
+            </div>
+            <div class="tx-actions">
+              ${state.permissions.canEdit ? `<button type="button" class="tx-ico-btn" data-edit-row="${tx.rowNumber}" aria-label="تعديل" title="تعديل">${EDIT_ICO}</button>` : ''}
+              ${state.permissions.canDelete ? `<button type="button" class="tx-ico-btn danger" data-delete-row="${tx.rowNumber}" aria-label="حذف" title="حذف">${DEL_ICO}</button>` : ''}
+            </div>
           </div>
         </div>
       </article>
