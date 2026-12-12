@@ -128,7 +128,7 @@
         </button>
         <button type="button" class="side-link" data-view="partner-a" data-requires="canViewPartnerA">
           <svg class="ico" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-          <span>حساب الشريك أ</span>
+          <span>حساب ابوادم</span>
         </button>
       </nav>
 
@@ -238,8 +238,8 @@
               <select id="filter-partner" name="partner" aria-label="تصفية حسب الشريك">
                 <option value="">كل الشركاء</option>
                 <option value="كلاهما">كلاهما</option>
-                <option value="أ">الشريك أ (ابوادم)</option>
-                <option value="ب">الشريك ب (ابوبسام)</option>
+                <option value="أ">ابوادم</option>
+                <option value="ب">ابوبسام</option>
               </select>
             </form>
           </search>
@@ -295,11 +295,11 @@
         </div>
       </section>
 
-      <!-- 5. حساب الشريك أ (محمي للمدير فقط) -->
-      <section id="view-partner-a" class="view-section" hidden aria-label="كشف حساب الشريك أ">
+      <!-- 5. حساب ابوادم (محمي للمدير فقط) -->
+      <section id="view-partner-a" class="view-section" hidden aria-label="كشف حساب ابوادم">
         <div class="card">
           <div class="card-header">
-            <h2 class="card-title">كشف حساب الشريك أ (ابوادم)</h2>
+            <h2 class="card-title">كشف حساب ابوادم</h2>
             <div style="display:flex;gap:6px;">
               <button type="button" class="btn-sm primary" id="btn-print-partner-a">تصدير PDF</button>
               <button type="button" class="btn-sm whatsapp" id="btn-wa-partner-a">واتساب</button>
@@ -373,24 +373,24 @@
               </div>
               <div class="radio-pill">
                 <input type="radio" id="partner-a" name="partner" value="أ">
-                <label for="partner-a">الشريك أ<small>ابوادم 100%</small></label>
+                <label for="partner-a">ابوادم<small>100%</small></label>
               </div>
               <div class="radio-pill">
                 <input type="radio" id="partner-b" name="partner" value="ب">
-                <label for="partner-b">الشريك ب<small>ابوبسام 100%</small></label>
+                <label for="partner-b">ابوبسام<small>100%</small></label>
               </div>
             </div>
           </fieldset>
 
           <div class="form-group">
-            <label for="tx-custom-pct">توزيع النسبة بين الشريكين (100%)</label>
+            <label for="tx-custom-pct">توزيع النسبة (100%)</label>
             <div class="pct-inline-row">
               <div class="pct-box">
-                <span>أ (ابوادم) %</span>
+                <span>ابوادم %</span>
                 <input type="text" id="tx-custom-pct" name="customPct" inputmode="decimal" value="50" placeholder="50">
               </div>
               <div class="pct-box">
-                <span>ب (ابوبسام) %</span>
+                <span>ابوبسام %</span>
                 <input type="text" id="tx-partner-b-pct" inputmode="decimal" value="50" placeholder="50">
               </div>
             </div>
@@ -419,8 +419,8 @@
             <label>معاينة التوزيع</label>
             <div class="split-preview" id="tx-live-preview" aria-live="polite" style="margin-block-end:0;">
               <div>التوجيه<strong id="prev-drcr">مدين (+)</strong></div>
-              <div><span id="prev-label-a">نصيب أ (50%)</span><strong id="prev-share-a">0.00</strong></div>
-              <div><span id="prev-label-b">نصيب ب (50%)</span><strong id="prev-share-b">0.00</strong></div>
+              <div><span id="prev-label-a">نصيب ابوادم (50%)</span><strong id="prev-share-a">0.00</strong></div>
+              <div><span id="prev-label-b">نصيب ابوبسام (50%)</span><strong id="prev-share-b">0.00</strong></div>
             </div>
           </div>
         </div>
@@ -483,8 +483,8 @@
               <label for="user-role">الصلاحية</label>
               <select id="user-role">
                 <option value="staff">موظف (إدخال فقط)</option>
-                <option value="partner_b">الشريك ب (تقارير وتعديل)</option>
-                <option value="admin">مدير (صلاحية كاملة)</option>
+                <option value="partner_b">ابوبسام (تقارير وتعديل)</option>
+                <option value="admin">مدير — ابوادم (صلاحية كاملة)</option>
               </select>
             </div>
           </div>

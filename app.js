@@ -133,11 +133,17 @@
     return getDemoUsers().find((u) => normalizeDigits(u.phone) === p && normalizeDigits(u.password) === pw) || null;
   }
 
+  function partnerDisplayName(p) {
+    if (p === 'أ') return 'ابوادم';
+    if (p === 'ب') return 'ابوبسام';
+    return p || 'كلاهما';
+  }
+
   function roleMeta(role) {
     const labels = {
-      admin: 'المدير (الشريك أ - ابوادم)',
-      partner_b: 'الشريك ب (ابوبسام)',
-      staff: 'موظف / مدخل بيانات'
+      admin: 'ابوادم',
+      partner_b: 'ابوبسام',
+      staff: 'موظف إدخال'
     };
     const permissions = {
       canAdd: true,
@@ -407,9 +413,9 @@
           <div class="kpi-meta"><span>إجمالي المصاريف: ${Engine.formatMoney(a.totalPartners.expenses)}</span></div>
         </div>
         <div class="kpi-card">
-          <span class="kpi-label">المتبقي لأبوبسام (ب)</span>
+          <span class="kpi-label">المتبقي لأبوبسام</span>
           <span class="kpi-value ${pBClass}">${Engine.formatMoney(a.partnerB.remaining)}</span>
-          <div class="kpi-meta"><span>مسحوبات ب: ${Engine.formatMoney(a.partnerB.withdrawals)}</span></div>
+          <div class="kpi-meta"><span>مسحوبات ابوبسام: ${Engine.formatMoney(a.partnerB.withdrawals)}</span></div>
         </div>
         <div class="kpi-card">
           <span class="kpi-label">باقي السلف القائمة</span>
@@ -517,7 +523,7 @@
     const sign = isIn ? '+' : (isOut ? '-' : '');
     const amtCls = isIn ? 'inflow' : (isOut ? 'outflow' : '');
     const typeBadgeCls = isIn ? 'badge-inflow' : (isOut ? 'badge-outflow' : '');
-    const pctLabel = `${Math.round(tx.partnerAPct * 100)}% أ / ${Math.round((1 - tx.partnerAPct) * 100)}% ب`;
+    const pctLabel = `${Math.round(tx.partnerAPct * 100)}% ابوادم / ${Math.round((1 - tx.partnerAPct) * 100)}% ابوبسام`;
 
     const EDIT_ICO = '<svg class="ico" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
     const DEL_ICO = '<svg class="ico" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>';
@@ -529,7 +535,7 @@
             <p class="tx-desc">${esc(tx.description || 'بدون بيان')}</p>
             <div class="tx-badges">
               <span class="badge ${typeBadgeCls}">${esc(tx.type)}</span>
-              <span class="badge">${esc(tx.partner)} (${pctLabel})</span>
+              <span class="badge">${esc(partnerDisplayName(tx.partner))} (${pctLabel})</span>
               ${tx.employee ? `<span class="badge">${esc(tx.employee)}</span>` : ''}
               ${tx.isCustomPct ? `<span class="badge badge-warn">نسبة مخصصة</span>` : ''}
               ${tx.hasDrCrMismatch ? `<span class="badge badge-warn">تعارض دائن/مدين</span>` : ''}
@@ -541,7 +547,7 @@
           <div>
             <span>${esc(tx.date)}</span>
             ${state.permissions.canViewReports ? ` • <span>الصندوق: <strong>${Engine.formatMoney(tx.cashbox)}</strong></span>` : ''}
-            ${state.permissions.canViewPartnerA ? ` • <span>أ: ${Engine.formatMoney(tx.shareA)} | ب: ${Engine.formatMoney(tx.shareB)}</span>` : ''}
+            ${state.permissions.canViewPartnerA ? ` • <span>ابوادم: ${Engine.formatMoney(tx.shareA)} | ابوبسام: ${Engine.formatMoney(tx.shareB)}</span>` : ''}
           </div>
           <div class="tx-actions">
             ${tx.attachmentUrl ? renderAttachmentSquare(tx.attachmentUrl, tx.description) : ''}
@@ -724,24 +730,24 @@
     `;
   }
 
-  /* ===================== 5. كشف حساب الشريك أ (المحمي) ===================== */
+  /* ===================== 5. كشف حساب ابوادم (المحمي) ===================== */
   function renderPartnerA() {
     const pA = state.analytics.partnerA;
     $('#partner-a-kpis').innerHTML = `
       <div class="kpi-card">
-        <span class="kpi-label">إجمالي الإيرادات والتحصيل (أ)</span>
+        <span class="kpi-label">إجمالي إيرادات ابوادم</span>
         <span class="kpi-value pos">${Engine.formatMoney(pA.collections)}</span>
       </div>
       <div class="kpi-card">
-        <span class="kpi-label">إجمالي المصاريف (أ)</span>
+        <span class="kpi-label">إجمالي مصاريف ابوادم</span>
         <span class="kpi-value neg">${Engine.formatMoney(pA.expenses)}</span>
       </div>
       <div class="kpi-card">
-        <span class="kpi-label">إجمالي المسحوبات (أ)</span>
+        <span class="kpi-label">إجمالي مسحوبات ابوادم</span>
         <span class="kpi-value">${Engine.formatMoney(pA.withdrawals)}</span>
       </div>
       <div class="kpi-card">
-        <span class="kpi-label">إجمالي الإيداعات (أ)</span>
+        <span class="kpi-label">إجمالي إيداعات ابوادم</span>
         <span class="kpi-value">${Engine.formatMoney(pA.deposits)}</span>
       </div>
     `;
@@ -782,7 +788,7 @@
               <td>${esc(t.description)}</td>
               <td>${esc(t.employee || '-')}</td>
               <td>${esc(t.type)}</td>
-              <td>${esc(t.partner)}</td>
+              <td>${esc(partnerDisplayName(t.partner))}</td>
               <td>${Engine.formatMoney(amountFn(t))}</td>
             </tr>
           `).join('')}
@@ -801,7 +807,7 @@
   function exportPartnerStatement(partnerKey, mode) {
     const isA = partnerKey === 'A';
     const p = isA ? state.analytics.partnerA : state.analytics.partnerB;
-    const title = isA ? 'كشف حساب الشريك أ (ابوادم)' : 'كشف حساب الشريك ب (ابوبسام)';
+    const title = isA ? 'كشف حساب ابوادم' : 'كشف حساب ابوبسام';
     const txs = state.transactions.filter((t) => isA ? (t.partner === 'أ' || t.partner === 'كلاهما' || t.shareA > 0) : (t.partner === 'ب' || t.partner === 'كلاهما' || t.shareB > 0));
 
     if (mode === 'pdf') {
@@ -909,8 +915,8 @@
     const pctBDisp = Math.round((100 - pctADisp) * 10) / 10;
     const lblA = $('#prev-label-a');
     const lblB = $('#prev-label-b');
-    if (lblA) lblA.textContent = `نصيب أ (${pctADisp}%)`;
-    if (lblB) lblB.textContent = `نصيب ب (${pctBDisp}%)`;
+    if (lblA) lblA.textContent = `نصيب ابوادم (${pctADisp}%)`;
+    if (lblB) lblB.textContent = `نصيب ابوبسام (${pctBDisp}%)`;
 
     const drCr = Engine.getDrCr(type);
     $('#prev-drcr').textContent = drCr === 'مدين' ? 'مدين (+ وارد)' : (drCr === 'دائن' ? 'دائن (- منصرف)' : 'تحت التسوية');
@@ -982,7 +988,7 @@
       ledger: 'سجل الحركات',
       reports: 'التقارير والتحليلات',
       employees: state.role === 'admin' ? 'الموظفين والسلف' : 'متابعة السلف',
-      'partner-a': 'حساب الشريك أ'
+      'partner-a': 'حساب ابوادم'
     };
     const headerTitle = $('#header-title');
     if (headerTitle && titles[viewName]) headerTitle.textContent = titles[viewName];
@@ -1085,7 +1091,7 @@
       const listEl = $('#users-list');
       try {
         const res = await apiCall('getUsers');
-        const roleNames = { admin: 'مدير', partner_b: 'الشريك ب', staff: 'موظف' };
+        const roleNames = { admin: 'ابوادم (مدير)', partner_b: 'ابوبسام', staff: 'موظف' };
         listEl.innerHTML = (res.users || []).map((u) => `
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;font-size:0.82rem;">
             <div>
