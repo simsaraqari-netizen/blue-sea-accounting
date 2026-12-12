@@ -889,6 +889,8 @@
       if (prefillType) $('#tx-type').value = prefillType;
     }
 
+    const txErr = $('#tx-form-error');
+    if (txErr) { txErr.textContent = ''; txErr.hidden = true; }
     updateLivePreview('init');
     $('#tx-dialog').showModal();
     $('#tx-amount').focus();
@@ -1220,13 +1222,20 @@
       const attInput = $('#tx-attachment');
       const attFile = attInput && attInput.files && attInput.files[0] ? attInput.files[0] : null;
 
+      const txErr = $('#tx-form-error');
+      const showTxError = (msg) => {
+        if (txErr) { txErr.textContent = msg; txErr.hidden = false; }
+        showToast(msg, 'error');
+      };
+      if (txErr) { txErr.textContent = ''; txErr.hidden = true; }
+
       if (isNaN(amount) || amount <= 0) {
-        showToast('يرجى إدخال مبلغ صحيح أكبر من صفر', 'error');
+        showTxError('يرجى إدخال مبلغ صحيح أكبر من صفر');
         $('#tx-amount').focus();
         return;
       }
       if (!description) {
-        showToast('يرجى إدخال البيان', 'error');
+        showTxError('يرجى إدخال البيان');
         $('#tx-description').focus();
         return;
       }
@@ -1235,7 +1244,7 @@
       if (customRaw !== '') {
         const pctNum = parseFloat(customRaw);
         if (isNaN(pctNum) || pctNum < 0 || pctNum > 100) {
-          showToast('نسبة الشريك أ يجب أن تكون بين 0 و 100', 'error');
+          showTxError('نسبة الشريك أ يجب أن تكون بين 0 و 100');
           return;
         }
         customPartnerAPct = pctNum / 100;
@@ -1260,7 +1269,11 @@
         await syncData(true);
         showToast(rowNumber ? 'تم تعديل الحركة ومزامنتها في الشيت' : 'تمت إضافة الحركة ومزامنتها في الشيت', 'success');
       } catch (err) {
-        showToast(err.message || 'فشل الحفظ', 'error');
+        let msg = err.message || 'فشل الحفظ';
+        if (msg.includes('DriveApp') || msg.includes('drive')) {
+          msg = 'يجب تفعيل صلاحية Google Drive في Apps Script: افتح Apps Script واضغط Run مرة واحدة ثم وافق على الصلاحية.';
+        }
+        showTxError(msg);
       } finally {
         btn.disabled = false;
         btn.textContent = 'حفظ ومزامنة مع الشيت';
