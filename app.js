@@ -628,8 +628,28 @@
 
     const driveId = extractDriveFileId(url);
     if (driveId) {
-      // عرض مباشر عبر Google Drive Preview (يدعم الصور وملفات PDF بدقة كاملة)
-      body.innerHTML = `<iframe class="preview-frame" src="https://drive.google.com/file/d/${encodeURIComponent(driveId)}/preview" allow="autoplay"></iframe>`;
+      // تحميل فوري وسريع للصورة عالية الدقة بدلاً من iframe Google Drive الثقيل
+      const imgUrl = `https://drive.google.com/thumbnail?id=${encodeURIComponent(driveId)}&sz=w1600`;
+      const iframeUrl = `https://drive.google.com/file/d/${encodeURIComponent(driveId)}/preview`;
+      body.innerHTML = `
+        <div id="preview-loader" style="text-align:center;padding:24px;font-size:0.84rem;color:var(--text-muted);">جارٍ تحميل المرفق...</div>
+        <img id="preview-fast-img" class="preview-img" src="${esc(imgUrl)}" alt="معاينة المرفق" style="display:none;">
+        <div style="text-align:center;margin-top:10px;">
+          <button type="button" class="btn-sm" id="btn-switch-pdf-viewer">عرض بملف PDF / عارض Google الكامل</button>
+        </div>
+      `;
+      const img = $('#preview-fast-img');
+      const loader = $('#preview-loader');
+      const switchBtn = $('#btn-switch-pdf-viewer');
+      const loadIframe = () => {
+        body.innerHTML = `<iframe class="preview-frame" src="${esc(iframeUrl)}" allow="autoplay"></iframe>`;
+      };
+      img.addEventListener('load', () => {
+        if (loader) loader.remove();
+        img.style.display = 'block';
+      });
+      img.addEventListener('error', loadIframe);
+      if (switchBtn) switchBtn.addEventListener('click', loadIframe);
     } else if (url.startsWith('data:image/')) {
       body.innerHTML = `<img class="preview-img" src="${esc(url)}" alt="معاينة المرفق">`;
     } else if (url.startsWith('data:application/pdf')) {
