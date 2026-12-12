@@ -319,7 +319,8 @@
     if (sDot) sDot.className = dotCls;
     if (sStatus) sStatus.textContent = state.roleLabel;
 
-    $('#demo-banner').hidden = isLiveMode();
+    const connectBtn = $('#btn-connect-now');
+    if (connectBtn) connectBtn.hidden = isLiveMode();
 
     $$('.side-link[data-requires]').forEach((btn) => {
       const req = btn.getAttribute('data-requires');
@@ -1117,7 +1118,8 @@
     };
     $('#open-setup-from-login').addEventListener('click', openSettings);
     $('#btn-settings').addEventListener('click', openSettings);
-    $('#btn-connect-now').addEventListener('click', openSettings);
+    const connectNowBtn = $('#btn-connect-now');
+    if (connectNowBtn) connectNowBtn.addEventListener('click', () => { closeDrawer(); openSettings(); });
 
     // حفظ رابط Apps Script
     $('#settings-api-form').addEventListener('submit', async (e) => {
