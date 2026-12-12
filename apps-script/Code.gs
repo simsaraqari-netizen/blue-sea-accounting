@@ -33,8 +33,8 @@ const CONFIG = {
 
   // حسابات الدخول الافتراضية (رقم الهاتف + كلمة المرور — قابلة للتعديل من إعدادات المدير داخل التطبيق)
   DEFAULT_USERS: [
-    { phone: '65814909', password: '65814909', name: 'المدير (ابوادم)', role: 'admin' },
-    { phone: '22222222', password: '2222', name: 'الشريك ب (ابوبسام)', role: 'partner_b' },
+    { phone: '65814909', password: '65814909', name: 'ابوادم (مدير النظام)', role: 'super_admin' },
+    { phone: '22222222', password: '2222', name: 'ابوبسام', role: 'partner_b' },
     { phone: '00000000', password: '0000', name: 'موظف إدخال', role: 'staff' }
   ]
 };
@@ -93,7 +93,7 @@ function doPost(e) {
         return jsonResponse(handleUpdateTransaction(body.rowNumber, body.data, role));
 
       case 'deleteTransaction':
-        if (role !== 'admin') {
+        if (role !== 'super_admin' && role !== 'admin') {
           return jsonResponse({ ok: false, error: 'حذف الحركات متاح للمدير فقط' });
         }
         return jsonResponse(handleDeleteTransaction(body.rowNumber));
@@ -105,19 +105,22 @@ function doPost(e) {
         return jsonResponse(handleAddEmployee(body.name));
 
       case 'getUsers':
-        if (role !== 'admin') {
+        if (role !== 'super_admin' && role !== 'admin') {
           return jsonResponse({ ok: false, error: 'إدارة المستخدمين متاحة للمدير فقط' });
         }
         return jsonResponse({ ok: true, users: getUsers().map(function(u) { return { phone: u.phone, name: u.name, role: u.role }; }) });
 
       case 'saveUser':
-        if (role !== 'admin') {
+        if (role !== 'super_admin' && role !== 'admin') {
           return jsonResponse({ ok: false, error: 'إدارة المستخدمين متاحة للمدير فقط' });
+        }
+        if (body.user && body.user.role === 'super_admin' && role !== 'super_admin') {
+          return jsonResponse({ ok: false, error: 'منح صلاحية مدير النظام متاح لمدير النظام فقط' });
         }
         return jsonResponse(handleSaveUser(body.user));
 
       case 'deleteUser':
-        if (role !== 'admin') {
+        if (role !== 'super_admin' && role !== 'admin') {
           return jsonResponse({ ok: false, error: 'إدارة المستخدمين متاحة للمدير فقط' });
         }
         return jsonResponse(handleDeleteUser(body.targetPhone, user.phone));
@@ -168,19 +171,23 @@ function authenticateUser(phone, password) {
 }
 
 function getRoleLabel(role) {
-  if (role === 'admin') return 'المدير (الشريك أ - ابوادم)';
-  if (role === 'partner_b') return 'الشريك ب (ابوبسام)';
-  return 'موظف / مدخل بيانات';
+  if (role === 'super_admin') return 'مدير النظام (الصلاحية العليا)';
+  if (role === 'admin') return 'مدير';
+  if (role === 'partner_b') return 'ابوبسام';
+  return 'موظف إدخال';
 }
 
 function getPermissions(role) {
+  const isSuper = role === 'super_admin';
+  const isAdmin = isSuper || role === 'admin';
   return {
     canAdd: true,
-    canEdit: role === 'admin' || role === 'partner_b',
-    canDelete: role === 'admin',
-    canViewReports: role === 'admin' || role === 'partner_b',
-    canViewPartnerA: role === 'admin',
-    canManageSettings: role === 'admin'
+    canEdit: isAdmin || role === 'partner_b',
+    canDelete: isAdmin,
+    canViewReports: isAdmin || role === 'partner_b',
+    canViewPartnerA: isAdmin,
+    canViewCashbox: isSuper,
+    canManageSettings: isAdmin
   };
 }
 
@@ -193,7 +200,7 @@ function handleSaveUser(u) {
 
   if (phone.length < 4) return { ok: false, error: 'رقم الهاتف غير صالح' };
   if (password.length < 4) return { ok: false, error: 'كلمة المرور يجب أن تكون 4 أحرف/أرقام على الأقل' };
-  if (['admin', 'partner_b', 'staff'].indexOf(role) === -1) return { ok: false, error: 'الصلاحية غير معروفة' };
+  if (['super_admin', 'admin', 'partner_b', 'staff'].indexOf(role) === -1) return { ok: false, error: 'الصلاحية غير معروفة' };
 
   const users = getUsers();
   let updated = false;
@@ -218,7 +225,7 @@ function handleDeleteUser(targetPhone, currentPhone) {
     return { ok: false, error: 'لا يمكنك حذف حسابك النشط حالياً' };
   }
   const users = getUsers().filter(function(u) { return normalizeDigits(u.phone) !== clean; });
-  if (!users.some(function(u) { return u.role === 'admin'; })) {
+  if (!users.some(function(u) { return u.role === 'super_admin' || u.role === 'admin'; })) {
     return { ok: false, error: 'يجب الإبقاء على حساب مدير واحد على الأقل' };
   }
   PropertiesService.getScriptProperties().setProperty('USERS_JSON', JSON.stringify(users));

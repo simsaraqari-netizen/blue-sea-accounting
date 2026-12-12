@@ -133,6 +133,18 @@
       </nav>
 
       <div class="sidebar-footer">
+        <!-- صندوق محمي ومغلق افتراضياً (يظهر لمدير النظام / الصلاحية العليا فقط) -->
+        <details id="drawer-cashbox-box" class="drawer-cashbox" hidden>
+          <summary class="drawer-cashbox-toggle">
+            <span style="display:inline-flex;align-items:center;gap:8px;">
+              <svg class="ico" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+              <span>رصيد الصندوق</span>
+            </span>
+            <span class="drawer-cashbox-hint">عرض</span>
+          </summary>
+          <div id="drawer-cashbox-content" class="drawer-cashbox-body"></div>
+        </details>
+
         <button type="button" class="side-link" id="btn-connect-now" hidden>
           <svg class="ico" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
           <span>ربط Google Sheet (وضع تجريبي)</span>
@@ -483,7 +495,8 @@
               <select id="user-role">
                 <option value="staff">موظف (إدخال فقط)</option>
                 <option value="partner_b">ابوبسام (تقارير وتعديل)</option>
-                <option value="admin">مدير — ابوادم (صلاحية كاملة)</option>
+                <option value="admin">مدير / أدمن عادي</option>
+                <option value="super_admin">مدير النظام (صلاحية عليا + الصندوق)</option>
               </select>
             </div>
           </div>

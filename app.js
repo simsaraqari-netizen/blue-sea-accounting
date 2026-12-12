@@ -105,8 +105,8 @@
       if (Array.isArray(saved) && saved.length) return saved;
     } catch {}
     return [
-      { phone: '65814909', password: '65814909', name: 'المدير (ابوادم)', role: 'admin' },
-      { phone: '22222222', password: '2222', name: 'الشريك ب (ابوبسام)', role: 'partner_b' },
+      { phone: '65814909', password: '65814909', name: 'ابوادم (مدير النظام)', role: 'super_admin' },
+      { phone: '22222222', password: '2222', name: 'ابوبسام', role: 'partner_b' },
       { phone: '00000000', password: '0000', name: 'موظف إدخال', role: 'staff' }
     ];
   }
@@ -140,18 +140,22 @@
   }
 
   function roleMeta(role) {
+    const isSuper = role === 'super_admin' || (role === 'admin' && normalizeDigits(state.phone) === '65814909');
+    const isAdmin = isSuper || role === 'admin';
     const labels = {
-      admin: 'ابوادم',
+      super_admin: 'مدير النظام',
+      admin: 'مدير',
       partner_b: 'ابوبسام',
       staff: 'موظف إدخال'
     };
     const permissions = {
       canAdd: true,
-      canEdit: role === 'admin' || role === 'partner_b',
-      canDelete: role === 'admin',
-      canViewReports: role === 'admin' || role === 'partner_b',
-      canViewPartnerA: role === 'admin',
-      canManageSettings: role === 'admin'
+      canEdit: isAdmin || role === 'partner_b',
+      canDelete: isAdmin,
+      canViewReports: isAdmin || role === 'partner_b',
+      canViewPartnerA: isAdmin,
+      canViewCashbox: isSuper,
+      canManageSettings: isAdmin
     };
     return { roleLabel: labels[role] || '', permissions };
   }
@@ -285,7 +289,8 @@
       const res = await apiCall('getAll');
       state.role = res.role;
       state.roleLabel = res.roleLabel;
-      state.permissions = res.permissions;
+      const isSuper = res.role === 'super_admin' || (res.role === 'admin' && normalizeDigits(state.phone) === '65814909');
+      state.permissions = { ...(res.permissions || {}), canViewCashbox: Boolean((res.permissions && res.permissions.canViewCashbox) || isSuper) };
       state.spreadsheetTitle = 'المحاسب العقاري';
       state.syncedAt = res.syncedAt || Engine.formatNow();
       state.openingBalance = res.openingBalance || { cashbox: 0, partnerB: 0, partnerA: 0 };
@@ -327,13 +332,23 @@
       btn.hidden = !state.permissions[req];
     });
 
+    const isAnyAdmin = state.role === 'super_admin' || state.role === 'admin';
     const empPerfCard = $('#employees-perf-card');
-    if (empPerfCard) empPerfCard.hidden = state.role !== 'admin';
+    if (empPerfCard) empPerfCard.hidden = !isAnyAdmin;
     const empNavLabel = $('#nav-employees-label');
-    if (empNavLabel) empNavLabel.textContent = state.role === 'admin' ? 'الموظفين والسلف' : 'متابعة السلف';
+    if (empNavLabel) empNavLabel.textContent = isAnyAdmin ? 'الموظفين والسلف' : 'متابعة السلف';
+
+    const drawerCashbox = $('#drawer-cashbox-box');
+    if (drawerCashbox) {
+      drawerCashbox.hidden = !state.permissions.canViewCashbox;
+      if (!state.permissions.canViewCashbox) drawerCashbox.open = false;
+    }
+
+    const superOpt = document.querySelector('#user-role option[value="super_admin"]');
+    if (superOpt) superOpt.hidden = !state.permissions.canViewCashbox;
 
     $('#admin-users-section').hidden = !state.permissions.canManageSettings;
-    $('#btn-add-employee').hidden = state.role !== 'admin';
+    $('#btn-add-employee').hidden = !isAnyAdmin;
   }
 
   function populateSelects() {
@@ -396,18 +411,8 @@
         </div>
       `;
     } else {
-      const cashClass = a.cashbox >= 0 ? 'pos' : 'neg';
-      const pAClass = a.partnerA.remaining >= 0 ? 'pos' : 'neg';
       const pBClass = a.partnerB.remaining >= 0 ? 'pos' : 'neg';
       kpiEl.innerHTML = `
-        <div class="kpi-card hero">
-          <span class="kpi-label">رصيد الصندوق الحالي</span>
-          <span class="kpi-value ${cashClass}">${Engine.formatMoney(a.cashbox)}</span>
-          <div class="kpi-meta">
-            <span>وارد: ${Engine.formatMoney(a.totalInflow)}</span>
-            <span>منصرف: ${Engine.formatMoney(a.totalOutflow)}</span>
-          </div>
-        </div>
         <div class="kpi-card">
           <span class="kpi-label">المتبقي لأبوبسام</span>
           <span class="kpi-value ${pBClass}">${Engine.formatMoney(a.partnerB.remaining)}</span>
@@ -417,6 +422,19 @@
           <span class="kpi-label">باقي السلف القائمة</span>
           <span class="kpi-value">${Engine.formatMoney(a.totalLoansRemaining)}</span>
           <div class="kpi-meta"><span>عدد الحركات: ${state.transactions.length}</span></div>
+        </div>
+      `;
+    }
+
+    // تحديث صندوق القائمة الجانبية المغلق (لمدير النظام فقط)
+    const cashboxContent = $('#drawer-cashbox-content');
+    if (cashboxContent && state.permissions.canViewCashbox) {
+      const cashClass = a.cashbox >= 0 ? 'pos' : 'neg';
+      cashboxContent.innerHTML = `
+        <div class="drawer-cashbox-val ${cashClass}">${Engine.formatMoney(a.cashbox)}</div>
+        <div class="drawer-cashbox-meta">
+          <span>وارد: ${Engine.formatMoney(a.totalInflow)}</span>
+          <span>منصرف: ${Engine.formatMoney(a.totalOutflow)}</span>
         </div>
       `;
     }
@@ -544,7 +562,7 @@
           <div class="tx-footer">
             <div>
               <span>${esc(tx.date)}</span>
-              ${state.permissions.canViewReports ? ` • <span>الصندوق: <strong>${Engine.formatMoney(tx.cashbox)}</strong></span>` : ''}
+              ${state.permissions.canViewCashbox ? ` • <span>الصندوق: <strong>${Engine.formatMoney(tx.cashbox)}</strong></span>` : ''}
               ${state.permissions.canViewPartnerA ? ` • <span>ابوادم: ${Engine.formatMoney(tx.shareA)} | ابوبسام: ${Engine.formatMoney(tx.shareB)}</span>` : ''}
             </div>
             <div class="tx-actions">
@@ -649,7 +667,7 @@
     const emps = state.analytics.employees;
     const sum = (fn) => emps.reduce((s, e) => s + fn(e), 0);
 
-    if (state.role === 'admin') {
+    if (state.role === 'super_admin' || state.role === 'admin') {
       $('#employees-perf-table').innerHTML = `
       <table class="data-table">
         <thead>
@@ -975,6 +993,8 @@
     $('#app-sidebar').classList.remove('open');
     $('#drawer-backdrop').hidden = true;
     $('#btn-open-drawer').setAttribute('aria-expanded', 'false');
+    const drawerCashbox = $('#drawer-cashbox-box');
+    if (drawerCashbox) drawerCashbox.open = false;
   }
 
   function switchView(viewName) {
@@ -1089,7 +1109,7 @@
       const listEl = $('#users-list');
       try {
         const res = await apiCall('getUsers');
-        const roleNames = { admin: 'ابوادم (مدير)', partner_b: 'ابوبسام', staff: 'موظف' };
+        const roleNames = { super_admin: 'مدير النظام', admin: 'مدير', partner_b: 'ابوبسام', staff: 'موظف' };
         listEl.innerHTML = (res.users || []).map((u) => `
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;font-size:0.82rem;">
             <div>

@@ -252,6 +252,53 @@ body {
 }
 .side-link[hidden] { display: none; }
 
+.drawer-cashbox {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  margin-bottom: 6px;
+  background: var(--bg);
+  overflow: hidden;
+}
+.drawer-cashbox-toggle {
+  list-style: none;
+  padding: 9px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.83rem;
+  font-weight: 600;
+  color: var(--text);
+  cursor: pointer;
+  user-select: none;
+}
+.drawer-cashbox-toggle::-webkit-details-marker { display: none; }
+.drawer-cashbox-hint {
+  font-size: 0.7rem;
+  color: var(--brand-accent);
+  font-weight: 600;
+}
+.drawer-cashbox[open] .drawer-cashbox-hint::after { content: ''; }
+.drawer-cashbox-body {
+  padding: 8px 10px 10px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.drawer-cashbox-val {
+  font-size: 1.2rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  direction: ltr;
+  text-align: end;
+}
+.drawer-cashbox-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
 .app-content {
   min-height: 100dvh;
   width: 100%;
