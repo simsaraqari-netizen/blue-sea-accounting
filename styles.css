@@ -544,22 +544,25 @@ body {
   text-align: start;
 }
 
-/* ==================== Transactions List (Clean Divider Rows) ==================== */
+/* ==================== Transactions List (Distinct Full-Width Isolated Cards) ==================== */
 .tx-list {
   display: flex;
   flex-direction: column;
+  gap: 12px;
+  width: 100%;
 }
 
 .tx-item {
-  background: transparent;
-  border-bottom: 1px solid var(--border);
-  padding: 12px 4px;
+  width: 100%;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px 14px;
   display: flex;
   flex-direction: column;
   gap: 8px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
 }
-.tx-item:last-child { border-bottom: none; padding-bottom: 2px; }
-.tx-item:first-child { padding-top: 2px; }
 
 .tx-upper {
   display: flex;
@@ -1137,8 +1140,7 @@ dialog.fullpage-dialog[open] {
 
 .tx-full-form {
   width: 100%;
-  max-width: 760px;
-  margin-inline: auto;
+  max-width: none;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
