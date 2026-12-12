@@ -469,24 +469,20 @@
     return m2 ? m2[1] : '';
   }
 
-  function renderAttachmentPreview(url, desc) {
+  function renderAttachmentSquare(url, desc) {
     if (!url) return '';
     const driveId = extractDriveFileId(url);
     const isDataImg = url.startsWith('data:image/');
     const isDataPdf = url.startsWith('data:application/pdf');
     const thumbSrc = driveId
-      ? `https://drive.google.com/thumbnail?id=${encodeURIComponent(driveId)}&sz=w400`
+      ? `https://drive.google.com/thumbnail?id=${encodeURIComponent(driveId)}&sz=w200`
       : (isDataImg ? url : '');
 
     return `
-      <button type="button" class="tx-attachment-card" data-preview-url="${esc(url)}" data-preview-title="${esc(desc || 'مرفق')}">
+      <button type="button" class="tx-media-square" data-preview-url="${esc(url)}" data-preview-title="${esc(desc || 'مرفق')}" aria-label="عرض المرفق" title="عرض المرفق">
         ${thumbSrc
-          ? `<img class="tx-attachment-thumb" src="${esc(thumbSrc)}" alt="مرفق" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-flex';"><span class="tx-attachment-fallback" style="display:none;">ملف</span>`
-          : `<span class="tx-attachment-fallback">${isDataPdf ? 'PDF' : 'ملف'}</span>`}
-        <span class="tx-attachment-meta">
-          <strong>عرض المرفق</strong>
-          <span>اضغط للمعاينة والتكبير</span>
-        </span>
+          ? `<img src="${esc(thumbSrc)}" alt="مرفق" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';"><span class="tx-media-fallback" style="display:none;">ملف</span>`
+          : `<span class="tx-media-fallback">${isDataPdf ? 'PDF' : 'ملف'}</span>`}
       </button>
     `;
   }
@@ -523,6 +519,9 @@
     const typeBadgeCls = isIn ? 'badge-inflow' : (isOut ? 'badge-outflow' : '');
     const pctLabel = `${Math.round(tx.partnerAPct * 100)}% أ / ${Math.round((1 - tx.partnerAPct) * 100)}% ب`;
 
+    const EDIT_ICO = '<svg class="ico" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
+    const DEL_ICO = '<svg class="ico" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>';
+
     return `
       <article class="tx-item">
         <div class="tx-top">
@@ -538,7 +537,6 @@
           </div>
           <div class="tx-amount ${amtCls}">${sign}${Engine.formatMoney(tx.amount)}</div>
         </div>
-        ${tx.attachmentUrl ? renderAttachmentPreview(tx.attachmentUrl, tx.description) : ''}
         <div class="tx-footer">
           <div>
             <span>${esc(tx.date)}</span>
@@ -546,8 +544,9 @@
             ${state.permissions.canViewPartnerA ? ` • <span>أ: ${Engine.formatMoney(tx.shareA)} | ب: ${Engine.formatMoney(tx.shareB)}</span>` : ''}
           </div>
           <div class="tx-actions">
-            ${state.permissions.canEdit ? `<button type="button" class="btn-sm" data-edit-row="${tx.rowNumber}">تعديل</button>` : ''}
-            ${state.permissions.canDelete ? `<button type="button" class="btn-sm danger" data-delete-row="${tx.rowNumber}">حذف</button>` : ''}
+            ${tx.attachmentUrl ? renderAttachmentSquare(tx.attachmentUrl, tx.description) : ''}
+            ${state.permissions.canEdit ? `<button type="button" class="tx-ico-btn" data-edit-row="${tx.rowNumber}" aria-label="تعديل" title="تعديل">${EDIT_ICO}</button>` : ''}
+            ${state.permissions.canDelete ? `<button type="button" class="tx-ico-btn danger" data-delete-row="${tx.rowNumber}" aria-label="حذف" title="حذف">${DEL_ICO}</button>` : ''}
           </div>
         </div>
       </article>
