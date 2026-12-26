@@ -185,7 +185,7 @@
     } catch {}
     return [
       { phone: '65814909', password: '65814909', name: 'ابوادم (مدير النظام)', role: 'super_admin' },
-      { phone: '22222222', password: '2222', name: 'ابوبسام', role: 'partner_b' },
+      { phone: '65548099', password: '65548099', name: 'ابواسلام', role: 'partner_b' },
       { phone: '00000000', password: '0000', name: 'موظف إدخال', role: 'staff' }
     ];
   }
@@ -214,7 +214,7 @@
 
   function partnerDisplayName(p) {
     if (p === 'أ') return 'ابوادم';
-    if (p === 'ب') return 'ابوبسام';
+    if (p === 'ب') return 'ابواسلام';
     return p || 'كلاهما';
   }
 
@@ -224,12 +224,13 @@
     const labels = {
       super_admin: 'مدير النظام',
       admin: 'مدير',
-      partner_b: 'ابوبسام',
+      partner_b: 'ابواسلام',
       staff: 'موظف إدخال'
     };
     const permissions = {
       canAdd: true,
-      canEdit: isAdmin || role === 'partner_b',
+      canEdit: isAdmin,
+      canEditOwn: isAdmin || role === 'partner_b',
       canDelete: isAdmin,
       canViewReports: isAdmin || role === 'partner_b',
       canViewPartnerA: isAdmin,
@@ -237,6 +238,15 @@
       canManageSettings: isAdmin
     };
     return { roleLabel: labels[role] || '', permissions };
+  }
+
+  function canEditTx(tx) {
+    if (!tx) return false;
+    if (state.permissions.canEdit) return true;
+    if (state.permissions.canEditOwn && tx.createdBy) {
+      return normalizeDigits(tx.createdBy) === normalizeDigits(state.phone);
+    }
+    return false;
   }
 
   async function apiCall(action, payload = {}) {
@@ -371,7 +381,13 @@
     state.role = res.role;
     state.roleLabel = res.roleLabel;
     const isSuper = res.role === 'super_admin' || (res.role === 'admin' && normalizeDigits(state.phone) === '65814909');
-    state.permissions = { ...(res.permissions || {}), canViewCashbox: Boolean((res.permissions && res.permissions.canViewCashbox) || isSuper) };
+    const isAdmin = isSuper || res.role === 'admin';
+    state.permissions = {
+      ...(res.permissions || {}),
+      canEdit: isAdmin,
+      canEditOwn: Boolean((res.permissions && res.permissions.canEditOwn) || isAdmin || res.role === 'partner_b'),
+      canViewCashbox: Boolean((res.permissions && res.permissions.canViewCashbox) || isSuper)
+    };
     state.spreadsheetTitle = 'المحاسب العقاري';
     state.syncedAt = res.syncedAt || Engine.formatNow();
     state.openingBalance = res.openingBalance || { cashbox: 0, partnerB: 0, partnerA: 0 };
@@ -631,9 +647,9 @@
       const pBClass = a.partnerB.remaining >= 0 ? 'pos' : 'neg';
       kpiEl.innerHTML = `
         <div class="kpi-card">
-          <span class="kpi-label">المتبقي لأبوبسام</span>
+          <span class="kpi-label">المتبقي لأبواسلام</span>
           <span class="kpi-value ${pBClass}">${Engine.formatMoney(a.partnerB.remaining)}</span>
-          <div class="kpi-meta"><span>مسحوبات ابوبسام: ${Engine.formatMoney(a.partnerB.withdrawals)}</span></div>
+          <div class="kpi-meta"><span>مسحوبات ابواسلام: ${Engine.formatMoney(a.partnerB.withdrawals)}</span></div>
         </div>
         <div class="kpi-card">
           <span class="kpi-label">باقي السلف القائمة</span>
@@ -814,7 +830,7 @@
     const sign = isIn ? '+' : (isOut ? '-' : '');
     const amtCls = isIn ? 'inflow' : (isOut ? 'outflow' : '');
     const typeBadgeCls = isIn ? 'badge-inflow' : (isOut ? 'badge-outflow' : '');
-    const pctLabel = `${Math.round(tx.partnerAPct * 100)}% ابوادم / ${Math.round((1 - tx.partnerAPct) * 100)}% ابوبسام`;
+    const pctLabel = `${Math.round(tx.partnerAPct * 100)}% ابوادم / ${Math.round((1 - tx.partnerAPct) * 100)}% ابواسلام`;
     const EDIT_ICO = '<svg class="ico" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
     const DEL_ICO = '<svg class="ico" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>';
 
@@ -835,10 +851,10 @@
     ];
     if (state.permissions.canViewPartnerA) {
       metaParts.push(`<span>ابوادم: ${Engine.formatMoney(tx.shareA)}</span>`);
-      metaParts.push(`<span>ابوبسام: ${Engine.formatMoney(tx.shareB)}</span>`);
+      metaParts.push(`<span>ابواسلام: ${Engine.formatMoney(tx.shareB)}</span>`);
     }
     if (state.permissions.canViewReports) {
-      metaParts.push(`<span>المتبقي لأبوبسام: <strong>${Engine.formatMoney(tx.balanceB)}</strong></span>`);
+      metaParts.push(`<span>المتبقي لأبواسلام: <strong>${Engine.formatMoney(tx.balanceB)}</strong></span>`);
     }
     if (tx.isCustomPct) metaParts.push(`<span class="badge badge-warn">نسبة مخصصة</span>`);
     if (tx.hasDrCrMismatch) metaParts.push(`<span class="badge badge-warn">تعارض دائن/مدين</span>`);
@@ -865,7 +881,7 @@
         <div class="tx-footer">
           <span>${esc(tx.date)}</span>
           <div class="tx-actions">
-            ${state.permissions.canEdit ? `<button type="button" class="tx-ico-btn" data-edit-row="${tx.rowNumber}" aria-label="تعديل" title="تعديل">${EDIT_ICO}</button>` : ''}
+            ${canEditTx(tx) ? `<button type="button" class="tx-ico-btn" data-edit-row="${tx.rowNumber}" aria-label="تعديل" title="تعديل">${EDIT_ICO}</button>` : ''}
             ${state.permissions.canDelete ? `<button type="button" class="tx-ico-btn danger" data-delete-row="${tx.rowNumber}" aria-label="حذف" title="حذف">${DEL_ICO}</button>` : ''}
           </div>
         </div>
@@ -1121,7 +1137,7 @@
   function exportPartnerStatement(partnerKey, mode) {
     const isA = partnerKey === 'A';
     const p = isA ? state.analytics.partnerA : state.analytics.partnerB;
-    const title = isA ? 'كشف حساب ابوادم' : 'كشف حساب ابوبسام';
+    const title = isA ? 'كشف حساب ابوادم' : 'كشف حساب ابواسلام';
     const txs = state.transactions.filter((t) => isA ? (t.partner === 'أ' || t.partner === 'كلاهما' || t.shareA > 0) : (t.partner === 'ب' || t.partner === 'كلاهما' || t.shareB > 0));
 
     if (mode === 'pdf') {
@@ -1132,7 +1148,7 @@
         ['المسحوبات', Engine.formatMoney(p.withdrawals)]
       ];
       if (!isA) summary.push(['الرصيد المتبقي', Engine.formatMoney(p.remaining)]);
-      printStatement(title, summary, txs, isA ? 'نصيب ابوادم' : 'نصيب ابوبسام', (t) => isA ? t.shareA : t.shareB);
+      printStatement(title, summary, txs, isA ? 'نصيب ابوادم' : 'نصيب ابواسلام', (t) => isA ? t.shareA : t.shareB);
     } else {
       const lines = [
         `• الإيرادات والتحصيل: *${Engine.formatMoney(p.collections)}*`,
@@ -1230,7 +1246,7 @@
     const lblA = $('#prev-label-a');
     const lblB = $('#prev-label-b');
     if (lblA) lblA.textContent = `نصيب ابوادم (${pctADisp}%)`;
-    if (lblB) lblB.textContent = `نصيب ابوبسام (${pctBDisp}%)`;
+    if (lblB) lblB.textContent = `نصيب ابواسلام (${pctBDisp}%)`;
 
     const drCr = Engine.getDrCr(type);
     $('#prev-drcr').textContent = drCr === 'مدين' ? 'مدين (+ وارد)' : (drCr === 'دائن' ? 'دائن (- منصرف)' : 'تحت التسوية');
@@ -1256,6 +1272,10 @@
     if (editRowNumber) {
       const tx = state.transactions.find((t) => t.rowNumber === Number(editRowNumber));
       if (!tx) return;
+      if (!canEditTx(tx)) {
+        showToast('يمكنك تعديل الحركات التي أضفتها فقط', 'error');
+        return;
+      }
       $('#tx-dialog-title').textContent = `تعديل الحركة (صف ${tx.rowNumber})`;
       $('#tx-submit-btn').textContent = 'حفظ التعديلات في الشيت';
       $('#tx-row-number').value = tx.rowNumber;
@@ -1273,7 +1293,7 @@
       $('#tx-dialog-title').textContent = 'تسجيل حركة مالية جديدة';
       $('#tx-submit-btn').textContent = 'حفظ ومزامنة مع الشيت';
       $('#tx-date').value = Engine.formatNow();
-      $('#tx-custom-pct').value = '50';
+      $('#tx-custom-pct').value = '25';
       if (prefillType) $('#tx-type').value = prefillType;
       updateDetailSelect($('#tx-type').value);
     }
@@ -1414,7 +1434,7 @@
       const listEl = $('#users-list');
       try {
         const res = await apiCall('getUsers');
-        const roleNames = { super_admin: 'مدير النظام', admin: 'مدير', partner_b: 'ابوبسام', staff: 'موظف' };
+        const roleNames = { super_admin: 'مدير النظام', admin: 'مدير', partner_b: 'ابواسلام (إضافة + تعديل حركاته)', staff: 'موظف' };
         listEl.innerHTML = (res.users || []).map((u) => `
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;font-size:0.82rem;">
             <div>

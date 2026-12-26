@@ -34,7 +34,7 @@ const CONFIG = {
   // حسابات الدخول الافتراضية (رقم الهاتف + كلمة المرور — قابلة للتعديل من إعدادات المدير داخل التطبيق)
   DEFAULT_USERS: [
     { phone: '65814909', password: '65814909', name: 'ابوادم (مدير النظام)', role: 'super_admin' },
-    { phone: '22222222', password: '2222', name: 'ابوبسام', role: 'partner_b' },
+    { phone: '65548099', password: '65548099', name: 'ابواسلام', role: 'partner_b' },
     { phone: '00000000', password: '0000', name: 'موظف إدخال', role: 'staff' }
   ]
 };
@@ -84,13 +84,13 @@ function doPost(e) {
         return jsonResponse(handleGetAll(user));
 
       case 'addTransaction':
-        return jsonResponse(handleAddTransaction(body.data, role));
+        return jsonResponse(handleAddTransaction(body.data, user));
 
       case 'updateTransaction':
         if (role === 'staff') {
           return jsonResponse({ ok: false, error: 'ليس لديك صلاحية تعديل الحركات السابقة' });
         }
-        return jsonResponse(handleUpdateTransaction(body.rowNumber, body.data, role));
+        return jsonResponse(handleUpdateTransaction(body.rowNumber, body.data, user));
 
       case 'deleteTransaction':
         if (role !== 'super_admin' && role !== 'admin') {
@@ -173,7 +173,7 @@ function authenticateUser(phone, password) {
 function getRoleLabel(role) {
   if (role === 'super_admin') return 'مدير النظام (الصلاحية العليا)';
   if (role === 'admin') return 'مدير';
-  if (role === 'partner_b') return 'ابوبسام';
+  if (role === 'partner_b') return 'ابواسلام';
   return 'موظف إدخال';
 }
 
@@ -182,7 +182,8 @@ function getPermissions(role) {
   const isAdmin = isSuper || role === 'admin';
   return {
     canAdd: true,
-    canEdit: isAdmin || role === 'partner_b',
+    canEdit: isAdmin,
+    canEditOwn: isAdmin || role === 'partner_b',
     canDelete: isAdmin,
     canViewReports: isAdmin || role === 'partner_b',
     canViewPartnerA: isAdmin,
@@ -199,19 +200,20 @@ function handleSaveUser(u) {
   const role = String(u.role || 'staff').trim();
 
   if (phone.length < 4) return { ok: false, error: 'رقم الهاتف غير صالح' };
-  if (password.length < 4) return { ok: false, error: 'كلمة المرور يجب أن تكون 4 أحرف/أرقام على الأقل' };
   if (['super_admin', 'admin', 'partner_b', 'staff'].indexOf(role) === -1) return { ok: false, error: 'الصلاحية غير معروفة' };
 
   const users = getUsers();
   let updated = false;
   for (let i = 0; i < users.length; i++) {
     if (normalizeDigits(users[i].phone) === phone) {
-      users[i] = { phone: phone, password: password, name: name || users[i].name, role: role };
+      const nextPass = password.length >= 4 ? password : users[i].password;
+      users[i] = { phone: phone, password: nextPass, name: name || users[i].name, role: role };
       updated = true;
       break;
     }
   }
   if (!updated) {
+    if (password.length < 4) return { ok: false, error: 'كلمة المرور يجب أن تكون 4 أحرف/أرقام على الأقل' };
     users.push({ phone: phone, password: password, name: name || getRoleLabel(role), role: role });
   }
   PropertiesService.getScriptProperties().setProperty('USERS_JSON', JSON.stringify(users));
@@ -271,8 +273,8 @@ function handleGetAll(user) {
 
   if (actualLastRow >= CONFIG.DATA_START_ROW) {
     const numRows = actualLastRow - CONFIG.DATA_START_ROW + 1;
-    const values = sheet.getRange(CONFIG.DATA_START_ROW, 1, numRows, 13).getValues();
-    const displayValues = sheet.getRange(CONFIG.DATA_START_ROW, 1, numRows, 13).getDisplayValues();
+    const values = sheet.getRange(CONFIG.DATA_START_ROW, 1, numRows, 14).getValues();
+    const displayValues = sheet.getRange(CONFIG.DATA_START_ROW, 1, numRows, 14).getDisplayValues();
     const formulas = sheet.getRange(CONFIG.DATA_START_ROW, 5, numRows, 1).getFormulas(); // العمود E للتحقق من النسبة اليدوية
 
     for (let i = 0; i < numRows; i++) {
@@ -299,6 +301,7 @@ function handleGetAll(user) {
       const shareB = Number(row[10]) || 0;
       const balanceB = Number(row[11]) || 0;
       const attachmentUrl = String(row[12] || '').trim();
+      const createdBy = normalizeDigits(row[13] || '');
 
       const tx = {
         rowNumber: CONFIG.DATA_START_ROW + i,
@@ -312,7 +315,8 @@ function handleGetAll(user) {
         type: txType,
         drCr: drCr,
         cashbox: cashbox,
-        attachmentUrl: attachmentUrl
+        attachmentUrl: attachmentUrl,
+        createdBy: createdBy
       };
 
       // إخفاء حصص وأرصدة الشركاء عن دور الموظف العادي
@@ -351,7 +355,7 @@ function handleGetAll(user) {
  * إضافة حركة جديدة (مع الحفاظ الكامل على معادلات الشيت)
  * ============================================================================ */
 
-function handleAddTransaction(data, role) {
+function handleAddTransaction(data, user) {
   const validationError = validateTransactionData(data);
   if (validationError) return { ok: false, error: validationError };
 
@@ -363,6 +367,10 @@ function handleAddTransaction(data, role) {
     const targetRow = findFirstEmptyRow(sheet);
 
     writeTransactionToRow(sheet, targetRow, data);
+    if (!String(sheet.getRange(1, 14).getDisplayValue()).trim()) {
+      sheet.getRange(1, 14).setValue('أضيف بواسطة');
+    }
+    sheet.getRange(targetRow, 14).setNumberFormat('@').setValue(normalizeDigits(user && user.phone));
     SpreadsheetApp.flush();
 
     return {
@@ -379,7 +387,7 @@ function handleAddTransaction(data, role) {
  * تعديل حركة موجودة
  * ============================================================================ */
 
-function handleUpdateTransaction(rowNumber, data, role) {
+function handleUpdateTransaction(rowNumber, data, user) {
   const row = Number(rowNumber);
   if (!row || row < CONFIG.DATA_START_ROW) {
     return { ok: false, error: 'رقم الصف غير صالح للتعديل' };
@@ -392,6 +400,13 @@ function handleUpdateTransaction(rowNumber, data, role) {
   try {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const sheet = ss.getSheetByName(CONFIG.MAIN_SHEET);
+    const role = user ? user.role : '';
+    if (role === 'partner_b') {
+      const ownerPhone = normalizeDigits(sheet.getRange(row, 14).getDisplayValue());
+      if (!ownerPhone || ownerPhone !== normalizeDigits(user.phone)) {
+        return { ok: false, error: 'يمكنك تعديل الحركات التي أضفتها فقط' };
+      }
+    }
     writeTransactionToRow(sheet, row, data);
     SpreadsheetApp.flush();
 
@@ -515,8 +530,8 @@ function writeTransactionToRow(sheet, row, data) {
   // كتابة المبلغ ونوع المعاملة F, G
   sheet.getRange(row, 6, 1, 2).setValues([[amount, txType]]);
 
-  // العمود E (نسبة الشريك أ): إذا خصص المستخدم نسبة يدوية نكتبها كرقم، وإلا نضع المعادلة التلقائية
-  const defaultPct = partner === 'أ' ? 1 : (partner === 'ب' ? 0 : 0.5);
+  // العمود E (نسبة الشريك أ): إذا خصص المستخدم نسبة يدوية نكتبها كرقم، وإلا نضع المعادلة التلقائية (25% ابوادم / 75% ابواسلام)
+  const defaultPct = partner === 'أ' ? 1 : (partner === 'ب' ? 0 : 0.25);
   const hasCustomPct = data.customPartnerAPct !== undefined &&
                        data.customPartnerAPct !== null &&
                        data.customPartnerAPct !== '' &&
@@ -529,7 +544,7 @@ function writeTransactionToRow(sheet, row, data) {
     cellE.setNumberFormat('0%');
   } else {
     sheet.getRange(row, 5).setFormula(
-      '=IF(A' + row + '="","", IF(D' + row + '="كلاهما", 50%, IF(D' + row + '="أ", 100%, IF(D' + row + '="ب", 0%, 50%))))'
+      '=IF(A' + row + '="","", IF(D' + row + '="كلاهما", 25%, IF(D' + row + '="أ", 100%, IF(D' + row + '="ب", 0%, 25%))))'
     );
   }
 
@@ -588,7 +603,7 @@ function saveAttachmentToDrive(attachment, row, desc) {
 function ensureRowFormulas(sheet, row, overwriteE) {
   if (overwriteE) {
     sheet.getRange(row, 5).setFormula(
-      '=IF(A' + row + '="","", IF(D' + row + '="كلاهما", 50%, IF(D' + row + '="أ", 100%, IF(D' + row + '="ب", 0%, 50%))))'
+      '=IF(A' + row + '="","", IF(D' + row + '="كلاهما", 25%, IF(D' + row + '="أ", 100%, IF(D' + row + '="ب", 0%, 25%))))'
     );
   }
   sheet.getRange(row, 8).setFormula(
@@ -741,7 +756,7 @@ function parseAmount(val) {
 function parsePercent(str) {
   const cleaned = String(str || '0').replace('%', '').trim();
   const num = parseFloat(cleaned);
-  if (isNaN(num)) return 0.5;
+  if (isNaN(num)) return 0.25;
   return num > 1 ? num / 100 : num;
 }
 

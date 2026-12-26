@@ -250,7 +250,7 @@
                 <option value="">كل الشركاء</option>
                 <option value="كلاهما">كلاهما</option>
                 <option value="أ">ابوادم</option>
-                <option value="ب">ابوبسام</option>
+                <option value="ب">ابواسلام</option>
               </select>
             </form>
           </search>
@@ -395,7 +395,7 @@
           <div class="radio-pills">
             <div class="radio-pill">
               <input type="radio" id="partner-both" name="partner" value="كلاهما" checked>
-              <label for="partner-both">كلاهما<small>50% / 50%</small></label>
+              <label for="partner-both">كلاهما<small>25% / 75%</small></label>
             </div>
             <div class="radio-pill">
               <input type="radio" id="partner-a" name="partner" value="أ">
@@ -403,7 +403,7 @@
             </div>
             <div class="radio-pill">
               <input type="radio" id="partner-b" name="partner" value="ب">
-              <label for="partner-b">ابوبسام<small>100%</small></label>
+              <label for="partner-b">ابواسلام<small>100%</small></label>
             </div>
           </div>
         </fieldset>
@@ -413,16 +413,16 @@
           <div class="pct-inline-row">
             <div class="pct-box">
               <span>ابوادم %</span>
-              <input type="text" id="tx-custom-pct" name="customPct" inputmode="decimal" value="50" placeholder="50">
+              <input type="text" id="tx-custom-pct" name="customPct" inputmode="decimal" value="25" placeholder="25">
             </div>
             <div class="pct-box">
-              <span>ابوبسام %</span>
-              <input type="text" id="tx-partner-b-pct" inputmode="decimal" value="50" placeholder="50">
+              <span>ابواسلام %</span>
+              <input type="text" id="tx-partner-b-pct" inputmode="decimal" value="75" placeholder="75">
             </div>
           </div>
           <div class="pct-presets">
+            <button type="button" class="btn-sm" data-pct-preset="25">25 / 75</button>
             <button type="button" class="btn-sm" data-pct-preset="50">50 / 50</button>
-            <button type="button" class="btn-sm" data-pct-preset="20">20 / 80</button>
             <button type="button" class="btn-sm" data-pct-preset="100">100 / 0</button>
             <button type="button" class="btn-sm" data-pct-preset="0">0 / 100</button>
           </div>
@@ -447,8 +447,8 @@
           <label>معاينة التوزيع</label>
           <div class="split-preview" id="tx-live-preview" aria-live="polite" style="margin-block-end:0;">
             <div>التوجيه<strong id="prev-drcr">مدين (+)</strong></div>
-            <div><span id="prev-label-a">نصيب ابوادم (50%)</span><strong id="prev-share-a">0.00</strong></div>
-            <div><span id="prev-label-b">نصيب ابوبسام (50%)</span><strong id="prev-share-b">0.00</strong></div>
+            <div><span id="prev-label-a">نصيب ابوادم (25%)</span><strong id="prev-share-a">0.00</strong></div>
+            <div><span id="prev-label-b">نصيب ابواسلام (75%)</span><strong id="prev-share-b">0.00</strong></div>
           </div>
         </div>
 
@@ -504,13 +504,13 @@
           <div class="form-row">
             <div class="form-group">
               <label for="user-name">الاسم</label>
-              <input type="text" id="user-name" placeholder="مثال: ابوبسام" required>
+              <input type="text" id="user-name" placeholder="مثال: ابواسلام" required>
             </div>
             <div class="form-group">
               <label for="user-role">الصلاحية</label>
               <select id="user-role">
                 <option value="staff">موظف (إدخال فقط)</option>
-                <option value="partner_b">ابوبسام (تقارير وتعديل)</option>
+                <option value="partner_b">شريك (إضافة + تعديل حركاته فقط بدون حذف)</option>
                 <option value="admin">مدير / أدمن عادي</option>
                 <option value="super_admin">مدير النظام (صلاحية عليا + الصندوق)</option>
               </select>

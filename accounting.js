@@ -25,7 +25,7 @@ window.AccountingEngine = (() => {
   function getDefaultPartnerAPct(partner) {
     if (partner === 'أ') return 1;
     if (partner === 'ب') return 0;
-    return 0.5; // كلاهما أو غير محدد
+    return 0.25; // كلاهما أو غير محدد (25% ابوادم / 75% ابواسلام)
   }
 
   function getDrCr(type) {
@@ -50,7 +50,7 @@ window.AccountingEngine = (() => {
   }
 
   /**
-   * إعادة احتساب الأرصدة التراكمية (الصندوق، نصيب أ، نصيب ب، المتبقي لأبوبسام، المتبقي لأبوادم)
+   * إعادة احتساب الأرصدة التراكمية (الصندوق، نصيب أ، نصيب ب، المتبقي لأبواسلام، المتبقي لأبوادم)
    * مطابقة تماماً لمعادلات الأعمدة E, H, I, J, K, L في الشيت
    */
   function enrichTransactions(rawList, opening = { cashbox: 0, partnerB: 0, partnerA: 0 }) {
@@ -79,7 +79,7 @@ window.AccountingEngine = (() => {
       const shareA = amount * pctA;
       const shareB = amount * (1 - pctA);
 
-      // معادلة العمود L (المتبقي لأبوبسام) ونفس المنطق لأبوادم
+      // معادلة العمود L (المتبقي لأبواسلام) ونفس المنطق لأبوادم
       const deltaForShare = (share) => {
         if (tx.type === 'إيرادات' || tx.type === 'عمولات' || tx.type === 'إيداع شركاء' || tx.type === 'تسديد سلفة') {
           return share;
