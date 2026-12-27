@@ -326,9 +326,6 @@ body {
     margin-inline-start: var(--sidebar-w);
     width: calc(100% - var(--sidebar-w));
   }
-  .app-header {
-    inset-inline-start: var(--sidebar-w);
-  }
   .fab { display: none; }
 }
 
@@ -344,6 +341,12 @@ body {
   padding: 0 16px;
   padding-block-start: env(safe-area-inset-top, 0px);
   cursor: pointer;
+}
+
+@media (min-width: 768px) {
+  .app-header {
+    inset-inline-start: var(--sidebar-w);
+  }
 }
 
 .header-home-btn {

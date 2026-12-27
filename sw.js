@@ -1,4 +1,4 @@
-const CACHE_NAME = 'blue-sea-accounting-v49';
+const CACHE_NAME = 'blue-sea-accounting-v50';
 const ASSETS = [
   './',
   './index.html',
@@ -29,15 +29,16 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   // لا نُخزّن طلبات Apps Script API لضمان المزامنة اللحظية دائماً
-  if (url.hostname.includes('script.google.com') || url.hostname.includes('googleusercontent.com')) {
+  if (url.hostname.includes('script.google.com') || url.hostname.includes('script.googleusercontent.com')) {
     return;
   }
   if (event.request.method !== 'GET') return;
 
-  // Stale-While-Revalidate: فتح فوري من الكاش مع تحديث صامت في الخلفية
-  event.respondWith(
-    caches.match(event.request).then((cached) => {
-      const fetchPromise = fetch(event.request)
+  // Network-First لملفات التطبيق لضمان ظهور كل تحديث فوراً دون الحاجة لمسح الكاش
+  const isAppAsset = url.origin === self.location.origin;
+  if (isAppAsset) {
+    event.respondWith(
+      fetch(event.request)
         .then((res) => {
           if (res && res.ok) {
             const clone = res.clone();
@@ -45,8 +46,22 @@ self.addEventListener('fetch', (event) => {
           }
           return res;
         })
-        .catch(() => cached);
-      return cached || fetchPromise;
+        .catch(() => caches.match(event.request))
+    );
+    return;
+  }
+
+  // Cache-First للملفات الخارجية الثابتة (الخطوط والصور)
+  event.respondWith(
+    caches.match(event.request).then((cached) => {
+      if (cached) return cached;
+      return fetch(event.request).then((res) => {
+        if (res && (res.ok || res.type === 'opaque')) {
+          const clone = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+        }
+        return res;
+      });
     })
   );
 });
