@@ -830,7 +830,9 @@
     const sign = isIn ? '+' : (isOut ? '-' : '');
     const amtCls = isIn ? 'inflow' : (isOut ? 'outflow' : '');
     const typeBadgeCls = isIn ? 'badge-inflow' : (isOut ? 'badge-outflow' : '');
-    const pctLabel = `${Math.round(tx.partnerAPct * 100)}% ابوادم / ${Math.round((1 - tx.partnerAPct) * 100)}% ابواسلام`;
+    const pctAVal = Math.round(tx.partnerAPct * 10000) / 100;
+    const pctBVal = Math.round((100 - pctAVal) * 100) / 100;
+    const pctLabel = `${pctAVal}% ابوادم / ${pctBVal}% ابواسلام`;
     const EDIT_ICO = '<svg class="ico" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
     const DEL_ICO = '<svg class="ico" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>';
 
@@ -1205,16 +1207,25 @@
 
     const aInput = $('#tx-custom-pct');
     const bInput = $('#tx-partner-b-pct');
-    let pctADisp = Math.round(Engine.getDefaultPartnerAPct(partner) * 100);
+    const slider = $('#tx-pct-slider');
+    const roundPct = (v) => Math.round(v * 100) / 100;
+    let pctADisp = roundPct(Engine.getDefaultPartnerAPct(partner) * 100);
 
-    if (source === 'b') {
+    if (source === 'slider' && slider) {
+      pctADisp = Math.max(0, Math.min(100, roundPct(parseFloat(slider.value) || 0)));
+      const pctBDisp = roundPct(100 - pctADisp);
+      aInput.value = String(pctADisp);
+      bInput.value = String(pctBDisp);
+      syncPartnerRadioFromPct(pctADisp);
+    } else if (source === 'b') {
       const rawB = normalizeDigits(bInput.value || '');
       if (rawB !== '') {
         let numB = parseFloat(rawB);
         if (!isNaN(numB)) {
-          numB = Math.max(0, Math.min(100, numB));
-          pctADisp = Math.round((100 - numB) * 10) / 10;
+          numB = Math.max(0, Math.min(100, roundPct(numB)));
+          pctADisp = roundPct(100 - numB);
           aInput.value = String(pctADisp);
+          if (slider) slider.value = String(Math.round(pctADisp));
           syncPartnerRadioFromPct(pctADisp);
         }
       }
@@ -1223,10 +1234,11 @@
       if (rawA !== '') {
         let numA = parseFloat(rawA);
         if (!isNaN(numA)) {
-          numA = Math.max(0, Math.min(100, numA));
-          pctADisp = Math.round(numA * 10) / 10;
-          const pctBDisp = Math.round((100 - pctADisp) * 10) / 10;
+          numA = Math.max(0, Math.min(100, roundPct(numA)));
+          pctADisp = numA;
+          const pctBDisp = roundPct(100 - pctADisp);
           bInput.value = String(pctBDisp);
+          if (slider) slider.value = String(Math.round(pctADisp));
           syncPartnerRadioFromPct(pctADisp);
         }
       }
@@ -1234,15 +1246,16 @@
       // source === 'radio' أو 'init'
       const rawA = normalizeDigits(aInput.value || '');
       if (rawA !== '' && !isNaN(parseFloat(rawA))) {
-        pctADisp = Math.max(0, Math.min(100, Math.round(parseFloat(rawA) * 10) / 10));
+        pctADisp = Math.max(0, Math.min(100, roundPct(parseFloat(rawA))));
       }
-      const pctBDisp = Math.round((100 - pctADisp) * 10) / 10;
-      aInput.value = String(pctADisp);
-      bInput.value = String(pctBDisp);
+      const pctBDisp = roundPct(100 - pctADisp);
+      if (source === 'radio' || document.activeElement !== aInput) aInput.value = String(pctADisp);
+      if (source === 'radio' || document.activeElement !== bInput) bInput.value = String(pctBDisp);
+      if (slider) slider.value = String(Math.round(pctADisp));
     }
 
     const pctA = pctADisp / 100;
-    const pctBDisp = Math.round((100 - pctADisp) * 10) / 10;
+    const pctBDisp = roundPct(100 - pctADisp);
     const lblA = $('#prev-label-a');
     const lblB = $('#prev-label-b');
     if (lblA) lblA.textContent = `نصيب ابوادم (${pctADisp}%)`;
@@ -1287,7 +1300,7 @@
       $('#tx-date').value = tx.date;
       const rad = document.querySelector(`input[name="partner"][value="${CSS.escape(tx.partner)}"]`);
       if (rad) rad.checked = true;
-      $('#tx-custom-pct').value = String(Math.round(tx.partnerAPct * 100));
+      $('#tx-custom-pct').value = String(Math.round(tx.partnerAPct * 10000) / 100);
       state.mediaItems = parseAttachmentUrls(tx.attachmentUrl).map((url) => ({ kind: 'existing', url }));
     } else {
       $('#tx-dialog-title').textContent = 'تسجيل حركة مالية جديدة';
@@ -1659,8 +1672,15 @@
     });
     $('#tx-custom-pct').addEventListener('input', () => updateLivePreview('a'));
     $('#tx-custom-pct').addEventListener('change', () => updateLivePreview('a'));
+    $('#tx-custom-pct').addEventListener('focus', (e) => e.target.select());
     $('#tx-partner-b-pct').addEventListener('input', () => updateLivePreview('b'));
     $('#tx-partner-b-pct').addEventListener('change', () => updateLivePreview('b'));
+    $('#tx-partner-b-pct').addEventListener('focus', (e) => e.target.select());
+    const pctSlider = $('#tx-pct-slider');
+    if (pctSlider) {
+      pctSlider.addEventListener('input', () => updateLivePreview('slider'));
+      pctSlider.addEventListener('change', () => updateLivePreview('slider'));
+    }
 
     $$('input[name="partner"]').forEach((r) => r.addEventListener('change', () => {
       const defPct = Math.round(Engine.getDefaultPartnerAPct(r.value) * 100);

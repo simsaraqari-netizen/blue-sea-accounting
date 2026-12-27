@@ -1463,6 +1463,13 @@ select.type-outflow {
   font-size: 0.86rem !important;
 }
 
+.pct-slider {
+  width: 100%;
+  margin: 8px 0 6px;
+  accent-color: var(--brand-accent);
+  cursor: pointer;
+}
+
 .pct-presets {
   display: flex;
   gap: 5px;

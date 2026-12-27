@@ -541,7 +541,7 @@ function writeTransactionToRow(sheet, row, data) {
     const pctNum = Number(data.customPartnerAPct);
     const cellE = sheet.getRange(row, 5);
     cellE.setValue(pctNum);
-    cellE.setNumberFormat('0%');
+    cellE.setNumberFormat('0.##%');
   } else {
     sheet.getRange(row, 5).setFormula(
       '=IF(A' + row + '="","", IF(D' + row + '="كلاهما", 25%, IF(D' + row + '="أ", 100%, IF(D' + row + '="ب", 0%, 25%))))'
