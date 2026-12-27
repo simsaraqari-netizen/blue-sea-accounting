@@ -579,7 +579,14 @@
     if (emp) {
       parts.push(dir === 'مدين' ? `من ${emp}` : `إلى ${emp}`);
     }
-    if (manualDesc) parts.push(manualDesc);
+    if (manualDesc) {
+      const prefix = parts.join(' ').trim();
+      const norm = (s) => s.replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').trim();
+      if (norm(manualDesc).startsWith(norm(prefix)) || norm(manualDesc).startsWith(norm(singular))) {
+        return manualDesc;
+      }
+      parts.push(manualDesc);
+    }
     return parts.join(' ').replace(/\s+/g, ' ').trim();
   }
 
@@ -1380,18 +1387,8 @@
     $$('.side-link[data-view]').forEach((btn) => { btn.classList.toggle('active', btn.dataset.view === viewName); });
     const settingsSideBtn = $('#sidebar-settings-btn');
     if (settingsSideBtn) settingsSideBtn.classList.toggle('active', viewName === 'settings');
-    const titles = {
-      dashboard: 'لوحة التحكم',
-      ledger: 'سجل الحركات',
-      reports: 'التقارير والتحليلات',
-      employees: (state.role === 'super_admin' || state.role === 'admin') ? 'الموظفين والسلف' : 'متابعة السلف',
-      'partner-a': 'حساب ابوادم',
-      'tx-form': $('#tx-row-number').value ? 'تعديل حركة مالية' : 'حركة مالية جديدة',
-      'employee-form': 'إضافة موظف جديد',
-      settings: 'الإعدادات والربط'
-    };
     const headerTitle = $('#header-title');
-    if (headerTitle && titles[viewName]) headerTitle.textContent = titles[viewName];
+    if (headerTitle) headerTitle.textContent = state.spreadsheetTitle || 'المحاسب العقاري';
     closeDrawer();
     if (viewName === 'reports' && state.permissions.canViewReports) {
       renderReports();
