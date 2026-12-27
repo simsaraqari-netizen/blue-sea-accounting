@@ -370,7 +370,9 @@ function handleAddTransaction(data, user) {
     if (!String(sheet.getRange(1, 14).getDisplayValue()).trim()) {
       sheet.getRange(1, 14).setValue('أضيف بواسطة');
     }
-    sheet.getRange(targetRow, 14).setNumberFormat('@').setValue(normalizeDigits(user && user.phone));
+    const ownerCell = sheet.getRange(targetRow, 14);
+    try { ownerCell.setNumberFormat('@'); } catch (e) {}
+    ownerCell.setValue(normalizeDigits(user && user.phone));
     SpreadsheetApp.flush();
 
     return {
@@ -541,7 +543,7 @@ function writeTransactionToRow(sheet, row, data) {
     const pctNum = Number(data.customPartnerAPct);
     const cellE = sheet.getRange(row, 5);
     cellE.setValue(pctNum);
-    cellE.setNumberFormat('0.##%');
+    try { cellE.setNumberFormat('0.##%'); } catch (e) {}
   } else {
     sheet.getRange(row, 5).setFormula(
       '=IF(A' + row + '="","", IF(D' + row + '="كلاهما", 25%, IF(D' + row + '="أ", 100%, IF(D' + row + '="ب", 0%, 25%))))'
@@ -677,7 +679,7 @@ function onEdit(e) {
       var min = String(today.getMinutes()).padStart(2, '0');
       var formattedDate = dd + '-' + mm + '-' + yyyy + ' ' + hh + ':' + min;
 
-      timestampCell.setNumberFormat('@');
+      try { timestampCell.setNumberFormat('@'); } catch (e) {}
       timestampCell.setValue(formattedDate);
     }
   }
