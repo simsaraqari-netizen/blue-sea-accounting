@@ -174,19 +174,19 @@
 
     <!-- المحتوى الرئيسي (مُرحّل لليسار بجوار القائمة اليمنى في الكمبيوتر/التابلت) -->
     <div class="app-content">
-    <header class="app-header">
+    <header class="app-header" id="app-header" title="اضغط للعودة للرئيسية وتحديث التطبيق">
       <div class="header-inner">
-        <div class="brand-wrap">
+        <div class="brand-wrap" style="flex:1;min-width:0;">
           <button type="button" class="icon-btn menu-btn" id="btn-open-drawer" aria-label="فتح القائمة" aria-controls="app-sidebar" aria-expanded="false">
             <svg class="ico" viewBox="0 0 24 24"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
           </button>
-          <div style="min-width:0;">
+          <button type="button" class="header-home-btn" id="header-home-btn" aria-label="العودة للرئيسية وتحديث التطبيق">
             <h1 class="brand-title" id="header-title">المحاسب العقاري</h1>
             <div class="brand-sub">
               <span class="sync-dot" id="sync-dot"></span>
               <span id="header-role-status">متصل بالشيت</span>
             </div>
-          </div>
+          </button>
         </div>
         <div class="header-actions">
           <button type="button" class="icon-btn" id="btn-sync" aria-label="تحديث ومزامنة البيانات" title="تحديث ومزامنة">

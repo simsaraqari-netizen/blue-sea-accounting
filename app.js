@@ -1634,6 +1634,23 @@
     $('#sidebar-settings-btn').addEventListener('click', () => { closeDrawer(); openSettings(); });
     $('#sidebar-logout-btn').addEventListener('click', () => { closeDrawer(); performLogout(); });
     $('#btn-view-all-tx').addEventListener('click', () => switchView('ledger'));
+
+    // الضغط على الهيدر الثابت يعيد للرئيسية ويحدّث البيانات
+    const handleHeaderHomeRefresh = () => {
+      if (state.activeView !== 'dashboard') {
+        switchView('dashboard');
+      } else {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+      syncData(false);
+    };
+    const appHeader = $('#app-header');
+    if (appHeader) {
+      appHeader.addEventListener('click', (e) => {
+        if (e.target.closest('.header-actions, #btn-open-drawer')) return;
+        handleHeaderHomeRefresh();
+      });
+    }
     $('#fab-add').addEventListener('click', () => openTxDialog());
 
     $$('[data-quick-type]').forEach((btn) => {
