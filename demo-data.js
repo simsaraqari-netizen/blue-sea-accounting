@@ -21,6 +21,6 @@ window.DEMO_DATA = {
     { rowNumber: 12, date: '19-07-2026 13:45', description: 'مصاريف مكتب وضيافة', employee: '', partner: 'ب', partnerAPct: 0, isCustomPct: false, amount: 45, type: 'مصاريف' },
     { rowNumber: 13, date: '20-07-2026 17:20', description: 'مسحوبات شخصية ابوادم', employee: '', partner: 'أ', partnerAPct: 1, isCustomPct: false, amount: 250, type: 'مسحوبات' },
     { rowNumber: 14, date: '21-07-2026 20:00', description: 'صفقة خاصة بنسبة مخصصة 20% لأبوادم', employee: 'مصطفي', partner: 'كلاهما', partnerAPct: 0.2, isCustomPct: true, amount: 500, type: 'عمولات' },
-    { rowNumber: 15, date: '22-07-2026 15:10', description: 'مسحوبات شخصية ابوبسام', employee: '', partner: 'ب', partnerAPct: 0, isCustomPct: false, amount: 300, type: 'مسحوبات' }
+    { rowNumber: 15, date: '22-07-2026 15:10', description: 'مسحوبات شخصية ابواسلام', employee: '', partner: 'ب', partnerAPct: 0, isCustomPct: false, amount: 300, type: 'مسحوبات' }
   ]
 };
