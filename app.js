@@ -1303,7 +1303,10 @@
     const txErr = $('#tx-form-error');
     if (txErr) { txErr.textContent = ''; txErr.hidden = true; }
     updateLivePreview('init');
-    $('#tx-dialog').showModal();
+    if (!['tx-form', 'employee-form', 'settings'].includes(state.activeView)) {
+      state.previousView = state.activeView || 'dashboard';
+    }
+    switchView('tx-form');
     $('#tx-amount').focus();
   }
 
@@ -1326,12 +1329,17 @@
     state.activeView = viewName;
     $$('.view-section').forEach((sec) => { sec.hidden = sec.id !== `view-${viewName}`; });
     $$('.side-link[data-view]').forEach((btn) => { btn.classList.toggle('active', btn.dataset.view === viewName); });
+    const settingsSideBtn = $('#sidebar-settings-btn');
+    if (settingsSideBtn) settingsSideBtn.classList.toggle('active', viewName === 'settings');
     const titles = {
       dashboard: 'لوحة التحكم',
       ledger: 'سجل الحركات',
       reports: 'التقارير والتحليلات',
-      employees: state.role === 'admin' ? 'الموظفين والسلف' : 'متابعة السلف',
-      'partner-a': 'حساب ابوادم'
+      employees: (state.role === 'super_admin' || state.role === 'admin') ? 'الموظفين والسلف' : 'متابعة السلف',
+      'partner-a': 'حساب ابوادم',
+      'tx-form': $('#tx-row-number').value ? 'تعديل حركة مالية' : 'حركة مالية جديدة',
+      'employee-form': 'إضافة موظف جديد',
+      settings: 'الإعدادات والربط'
     };
     const headerTitle = $('#header-title');
     if (headerTitle && titles[viewName]) headerTitle.textContent = titles[viewName];
@@ -1452,16 +1460,45 @@
       }
     }
 
-    // فتح الإعدادات من شاشة الدخول أو الشريط العلوي
+    // فتح الإعدادات داخل الصفحة (مع بقاء القائمة الجانبية) أو من شاشة الدخول
     const openSettings = () => {
+      if ($('#app-shell').hidden) {
+        $('#login-api-url').value = state.apiUrl;
+        $('#login-setup-dialog').showModal();
+        return;
+      }
+      if (!['tx-form', 'employee-form', 'settings'].includes(state.activeView)) {
+        state.previousView = state.activeView || 'dashboard';
+      }
       $('#settings-api-url').value = state.apiUrl;
-      $('#settings-dialog').showModal();
+      switchView('settings');
       loadUsersList();
     };
     $('#open-setup-from-login').addEventListener('click', openSettings);
+    const loginSetupForm = $('#login-setup-form');
+    if (loginSetupForm) {
+      loginSetupForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const url = ($('#login-api-url').value || '').trim();
+        if (url && !url.startsWith('https://script.google.com/macros/s/')) {
+          showToast('هذا ليس رابط Web App — يجب أن يبدأ بـ https://script.google.com/macros/s/ وينتهي بـ /exec', 'error');
+          return;
+        }
+        state.apiUrl = url;
+        if (url) localStorage.setItem(STORAGE_KEYS.API_URL, url);
+        else localStorage.removeItem(STORAGE_KEYS.API_URL);
+        $('#login-setup-dialog').close();
+        showToast(url ? 'تم حفظ رابط Google Sheet بنجاح' : 'تم التبديل لوضع المعاينة التجريبي', 'success');
+      });
+    }
     $('#btn-settings').addEventListener('click', openSettings);
     const connectNowBtn = $('#btn-connect-now');
     if (connectNowBtn) connectNowBtn.addEventListener('click', () => { closeDrawer(); openSettings(); });
+
+    // أزرار الرجوع من صفحات النماذج إلى الصفحة السابقة
+    $$('[data-back-view]').forEach((btn) => {
+      btn.addEventListener('click', () => switchView(state.previousView || 'dashboard'));
+    });
 
     // حفظ رابط Apps Script
     $('#settings-api-form').addEventListener('submit', async (e) => {
@@ -1475,7 +1512,6 @@
       if (url) localStorage.setItem(STORAGE_KEYS.API_URL, url);
       else localStorage.removeItem(STORAGE_KEYS.API_URL);
 
-      $('#settings-dialog').close();
       showToast(url ? 'تم حفظ رابط Google Sheet بنجاح' : 'تم التبديل لوضع المعاينة التجريبي', 'success');
       if (state.phone && state.password) await syncData(false);
     });
@@ -1487,7 +1523,6 @@
         $('#settings-api-url').value = '';
         state.apiUrl = '';
         localStorage.removeItem(STORAGE_KEYS.API_URL);
-        $('#settings-dialog').close();
         showToast('تم مسح الرابط وتفعيل وضع المعاينة', 'success');
       });
     }
@@ -1746,7 +1781,7 @@
         } else {
           await apiCall('addTransaction', { data });
         }
-        $('#tx-dialog').close();
+        switchView(state.previousView || 'dashboard');
         await syncData(true);
         showToast(rowNumber ? 'تم تعديل الحركة ومزامنتها في الشيت' : 'تمت إضافة الحركة ومزامنتها في الشيت', 'success');
       } catch (err) {
@@ -1801,10 +1836,12 @@
       state.pendingDeleteRow = null;
     });
 
-    // إضافة موظف جديد
+    // إضافة موظف جديد (داخل الصفحة مع بقاء القائمة الجانبية)
     $('#btn-add-employee').addEventListener('click', () => {
       $('#employee-form').reset();
-      $('#employee-dialog').showModal();
+      state.previousView = 'employees';
+      switchView('employee-form');
+      $('#new-emp-name').focus();
     });
     $('#employee-form').addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -1812,7 +1849,7 @@
       if (!name) return;
       try {
         await apiCall('addEmployee', { name });
-        $('#employee-dialog').close();
+        switchView('employees');
         await syncData(true);
         showToast(`تمت إضافة الموظف "${name}" بنجاح`, 'success');
       } catch (err) {

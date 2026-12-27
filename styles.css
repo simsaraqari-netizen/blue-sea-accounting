@@ -20,7 +20,7 @@
   --warning-soft: #FFFBEB;
   --radius: 12px;
   --radius-sm: 8px;
-  --sidebar-w: 236px;
+  --sidebar-w: 296px;
   color-scheme: light;
 }
 
@@ -110,15 +110,15 @@ body {
   top: 0;
   bottom: 0;
   inset-inline-start: 0;
-  width: 264px;
+  width: min(86vw, 316px);
   background: var(--surface);
   border-inline-end: 1px solid var(--border);
   z-index: 50;
   display: flex;
   flex-direction: column;
-  padding: 14px 12px;
-  padding-block-start: calc(14px + env(safe-area-inset-top, 0px));
-  padding-block-end: calc(14px + env(safe-area-inset-bottom, 0px));
+  padding: 16px 14px;
+  padding-block-start: calc(16px + env(safe-area-inset-top, 0px));
+  padding-block-end: calc(16px + env(safe-area-inset-bottom, 0px));
   transform: translateX(100%);
   transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
 }

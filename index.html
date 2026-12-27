@@ -327,6 +327,227 @@
           <div class="tx-list" id="partner-a-tx-list"></div>
         </div>
       </section>
+
+      <!-- صفحة تسجيل / تعديل حركة مالية (مع بقاء القائمة الجانبية دائماً) -->
+      <section id="view-tx-form" class="view-section" hidden aria-labelledby="tx-dialog-title">
+        <div class="card">
+          <div class="card-header" style="margin-bottom:14px;">
+            <div style="display:flex;align-items:center;gap:8px;">
+              <button type="button" class="icon-btn" data-back-view aria-label="رجوع">
+                <svg class="ico" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+              </button>
+              <h2 class="card-title" id="tx-dialog-title" style="margin:0;">تسجيل حركة مالية جديدة</h2>
+            </div>
+          </div>
+          <form id="tx-form" class="tx-full-form" novalidate>
+            <input type="hidden" id="tx-row-number" name="rowNumber">
+
+            <div class="form-group">
+              <label for="tx-amount">المبلغ <span aria-hidden="true">*</span></label>
+              <input type="text" id="tx-amount" name="amount" inputmode="decimal" placeholder="0.00" required enterkeyhint="next">
+            </div>
+
+            <div class="form-group">
+              <label for="tx-type">نوع المعاملة <span aria-hidden="true">*</span></label>
+              <select id="tx-type" name="type" required></select>
+            </div>
+
+            <div class="form-group" id="tx-detail-group" hidden>
+              <label for="tx-detail">التفصيل</label>
+              <select id="tx-detail" name="detail"></select>
+            </div>
+
+            <div class="form-group">
+              <label for="tx-employee">الموظف (اختياري)</label>
+              <select id="tx-employee" name="employee">
+                <option value="">— بدون موظف —</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label for="tx-description">البيان</label>
+              <textarea id="tx-description" name="description" class="auto-grow-textarea" rows="1" placeholder="مثال: شقة الجابرية أو شهر 7 (يتمدد تلقائياً حتى 5 أسطر)"></textarea>
+            </div>
+
+            <div id="tx-auto-title-bar" class="auto-title-bar" hidden>
+              <span>عنوان الحركة التلقائي:</span>
+              <strong id="tx-auto-title-preview"></strong>
+            </div>
+
+            <div class="form-group">
+              <label for="tx-date">التاريخ والوقت</label>
+              <input type="text" id="tx-date" name="date" dir="ltr" placeholder="dd-MM-yyyy HH:mm">
+            </div>
+
+            <div class="tx-divider"></div>
+
+            <fieldset class="radio-group">
+              <legend>الشريك المسؤول <span aria-hidden="true">*</span></legend>
+              <div class="radio-pills">
+                <div class="radio-pill">
+                  <input type="radio" id="partner-both" name="partner" value="كلاهما" checked>
+                  <label for="partner-both">كلاهما<small>25% / 75%</small></label>
+                </div>
+                <div class="radio-pill">
+                  <input type="radio" id="partner-a" name="partner" value="أ">
+                  <label for="partner-a">ابوادم<small>100%</small></label>
+                </div>
+                <div class="radio-pill">
+                  <input type="radio" id="partner-b" name="partner" value="ب">
+                  <label for="partner-b">ابواسلام<small>100%</small></label>
+                </div>
+              </div>
+            </fieldset>
+
+            <div class="form-group">
+              <label for="tx-custom-pct">توزيع النسبة (100%)</label>
+              <div class="pct-inline-row">
+                <div class="pct-box">
+                  <span>ابوادم %</span>
+                  <input type="text" id="tx-custom-pct" name="customPct" inputmode="decimal" value="25" placeholder="25">
+                </div>
+                <div class="pct-box">
+                  <span>ابواسلام %</span>
+                  <input type="text" id="tx-partner-b-pct" inputmode="decimal" value="75" placeholder="75">
+                </div>
+              </div>
+              <div class="pct-presets">
+                <button type="button" class="btn-sm" data-pct-preset="25">25 / 75</button>
+                <button type="button" class="btn-sm" data-pct-preset="50">50 / 50</button>
+                <button type="button" class="btn-sm" data-pct-preset="100">100 / 0</button>
+                <button type="button" class="btn-sm" data-pct-preset="0">0 / 100</button>
+              </div>
+            </div>
+
+            <div class="tx-divider"></div>
+
+            <div class="form-group">
+              <label for="tx-attachment">الوسائط والمرفقات (حتى 10 صور أو ملفات PDF)</label>
+              <div class="media-dropzone" id="tx-media-box">
+                <input type="file" id="tx-attachment" name="attachment" accept="image/*,application/pdf" multiple class="visually-hidden">
+                <button type="button" class="media-add-trigger" id="btn-trigger-media">
+                  <svg class="ico" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                  <span>اضغط لإضافة صور أو ملفات PDF</span>
+                  <small id="tx-media-counter">(0 / 10)</small>
+                </button>
+                <div id="tx-media-grid" class="media-preview-grid" hidden></div>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label>معاينة التوزيع</label>
+              <div class="split-preview" id="tx-live-preview" aria-live="polite" style="margin-block-end:0;">
+                <div>التوجيه<strong id="prev-drcr">مدين (+)</strong></div>
+                <div><span id="prev-label-a">نصيب ابوادم (25%)</span><strong id="prev-share-a">0.00</strong></div>
+                <div><span id="prev-label-b">نصيب ابواسلام (75%)</span><strong id="prev-share-b">0.00</strong></div>
+              </div>
+            </div>
+
+            <div id="tx-form-error" role="alert" style="color:var(--danger);font-size:0.8rem;font-weight:600;margin-bottom:8px;" hidden></div>
+
+            <div class="fullpage-actions">
+              <button type="submit" class="btn btn-primary" id="tx-submit-btn">حفظ ومزامنة مع الشيت</button>
+              <button type="button" class="btn btn-secondary" data-back-view>إلغاء</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- صفحة إضافة موظف جديد (مع بقاء القائمة الجانبية دائماً) -->
+      <section id="view-employee-form" class="view-section" hidden aria-labelledby="emp-dialog-title">
+        <div class="card">
+          <div class="card-header" style="margin-bottom:14px;">
+            <div style="display:flex;align-items:center;gap:8px;">
+              <button type="button" class="icon-btn" data-back-view aria-label="رجوع">
+                <svg class="ico" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+              </button>
+              <h2 class="card-title" id="emp-dialog-title" style="margin:0;">إضافة موظف جديد</h2>
+            </div>
+          </div>
+          <form id="employee-form">
+            <div class="form-group">
+              <label for="new-emp-name">اسم الموظف <span aria-hidden="true">*</span></label>
+              <input type="text" id="new-emp-name" required placeholder="مثال: ابومحمد">
+            </div>
+            <div class="fullpage-actions">
+              <button type="submit" class="btn btn-primary">إضافة الموظف</button>
+              <button type="button" class="btn btn-secondary" data-back-view>إلغاء</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- صفحة الإعدادات والربط وإدارة المستخدمين (مع بقاء القائمة الجانبية دائماً) -->
+      <section id="view-settings" class="view-section" hidden aria-labelledby="settings-dialog-title">
+        <div class="card">
+          <div class="card-header" style="margin-bottom:14px;">
+            <div style="display:flex;align-items:center;gap:8px;">
+              <button type="button" class="icon-btn" data-back-view aria-label="رجوع">
+                <svg class="ico" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+              </button>
+              <h2 class="card-title" id="settings-dialog-title" style="margin:0;">الإعدادات والربط</h2>
+            </div>
+          </div>
+          <form id="settings-api-form" novalidate>
+            <div class="form-group">
+              <label for="settings-api-url">رابط Google Apps Script Web App URL</label>
+              <input
+                type="text"
+                id="settings-api-url"
+                name="apiUrl"
+                dir="ltr"
+                placeholder="https://script.google.com/macros/s/.../exec"
+                autocorrect="off"
+                autocapitalize="none"
+                spellcheck="false"
+              >
+              <small style="color:var(--text-muted);">
+                اتركه فارغاً لوضع المعاينة التجريبي. بعد لصق الرابط يتم التزامن الثنائي تلقائياً مع الشيت.
+              </small>
+            </div>
+            <div class="dialog-actions" style="justify-content:flex-start;flex-wrap:wrap;">
+              <button type="submit" class="btn btn-primary">حفظ الرابط</button>
+              <button type="button" class="btn btn-secondary" id="btn-test-api">فحص الاتصال</button>
+              <button type="button" class="btn btn-secondary" id="btn-reset-api">مسح الرابط</button>
+            </div>
+          </form>
+
+          <hr style="border:none;border-top:1px solid var(--border);margin:18px 0;">
+
+          <div id="admin-users-section" hidden>
+            <h2 style="font-size:0.94rem;color:var(--text);margin:0 0 10px;">إدارة حسابات الدخول (الهاتف وكلمة المرور)</h2>
+            <div id="users-list" style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px;"></div>
+            <form id="settings-user-form">
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="user-name">الاسم</label>
+                  <input type="text" id="user-name" placeholder="مثال: ابواسلام" required>
+                </div>
+                <div class="form-group">
+                  <label for="user-role">الصلاحية</label>
+                  <select id="user-role">
+                    <option value="staff">موظف (إدخال فقط)</option>
+                    <option value="partner_b">شريك (إضافة + تعديل حركاته فقط بدون حذف)</option>
+                    <option value="admin">مدير / أدمن عادي</option>
+                    <option value="super_admin">مدير النظام (صلاحية عليا + الصندوق)</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="user-phone">رقم الهاتف</label>
+                  <input type="tel" id="user-phone" inputmode="tel" dir="ltr" placeholder="مثال: 65814909" required>
+                </div>
+                <div class="form-group">
+                  <label for="user-password">كلمة المرور</label>
+                  <input type="text" id="user-password" placeholder="4 أحرف/أرقام+" minlength="4" required>
+                </div>
+              </div>
+              <button type="submit" class="btn btn-secondary">حفظ / إضافة مستخدم</button>
+            </form>
+          </div>
+        </div>
+      </section>
     </main>
 
     <!-- زر الإضافة السريع (للهاتف) -->
@@ -336,219 +557,23 @@
     </div>
   </div>
 
-  <!-- صفحة كاملة لإضافة / تعديل حركة -->
-  <dialog id="tx-dialog" class="fullpage-dialog" closedby="any" aria-labelledby="tx-dialog-title">
-    <div class="fullpage-header">
-      <div class="fullpage-header-inner">
-        <button type="button" class="icon-btn" data-close-dialog="tx-dialog" aria-label="رجوع">
-          <svg class="ico" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
-        </button>
-        <h1 id="tx-dialog-title">تسجيل حركة مالية</h1>
-        <span style="width:38px;"></span>
-      </div>
-    </div>
-    <div class="fullpage-body">
-      <form id="tx-form" class="tx-full-form" novalidate>
-        <input type="hidden" id="tx-row-number" name="rowNumber">
-
-        <div class="form-group">
-          <label for="tx-amount">المبلغ <span aria-hidden="true">*</span></label>
-          <input type="text" id="tx-amount" name="amount" inputmode="decimal" placeholder="0.00" required enterkeyhint="next">
-        </div>
-
-        <div class="form-group">
-          <label for="tx-type">نوع المعاملة <span aria-hidden="true">*</span></label>
-          <select id="tx-type" name="type" required></select>
-        </div>
-
-        <div class="form-group" id="tx-detail-group" hidden>
-          <label for="tx-detail">التفصيل</label>
-          <select id="tx-detail" name="detail"></select>
-        </div>
-
-        <div class="form-group">
-          <label for="tx-employee">الموظف (اختياري)</label>
-          <select id="tx-employee" name="employee">
-            <option value="">— بدون موظف —</option>
-          </select>
-        </div>
-
-        <div class="form-group">
-          <label for="tx-description">البيان</label>
-          <textarea id="tx-description" name="description" class="auto-grow-textarea" rows="1" placeholder="مثال: شقة الجابرية أو شهر 7 (يتمدد تلقائياً حتى 5 أسطر)"></textarea>
-        </div>
-
-        <div id="tx-auto-title-bar" class="auto-title-bar" hidden>
-          <span>عنوان الحركة التلقائي:</span>
-          <strong id="tx-auto-title-preview"></strong>
-        </div>
-
-        <div class="form-group">
-          <label for="tx-date">التاريخ والوقت</label>
-          <input type="text" id="tx-date" name="date" dir="ltr" placeholder="dd-MM-yyyy HH:mm">
-        </div>
-
-        <div class="tx-divider"></div>
-
-        <fieldset class="radio-group">
-          <legend>الشريك المسؤول <span aria-hidden="true">*</span></legend>
-          <div class="radio-pills">
-            <div class="radio-pill">
-              <input type="radio" id="partner-both" name="partner" value="كلاهما" checked>
-              <label for="partner-both">كلاهما<small>25% / 75%</small></label>
-            </div>
-            <div class="radio-pill">
-              <input type="radio" id="partner-a" name="partner" value="أ">
-              <label for="partner-a">ابوادم<small>100%</small></label>
-            </div>
-            <div class="radio-pill">
-              <input type="radio" id="partner-b" name="partner" value="ب">
-              <label for="partner-b">ابواسلام<small>100%</small></label>
-            </div>
-          </div>
-        </fieldset>
-
-        <div class="form-group">
-          <label for="tx-custom-pct">توزيع النسبة (100%)</label>
-          <div class="pct-inline-row">
-            <div class="pct-box">
-              <span>ابوادم %</span>
-              <input type="text" id="tx-custom-pct" name="customPct" inputmode="decimal" value="25" placeholder="25">
-            </div>
-            <div class="pct-box">
-              <span>ابواسلام %</span>
-              <input type="text" id="tx-partner-b-pct" inputmode="decimal" value="75" placeholder="75">
-            </div>
-          </div>
-          <div class="pct-presets">
-            <button type="button" class="btn-sm" data-pct-preset="25">25 / 75</button>
-            <button type="button" class="btn-sm" data-pct-preset="50">50 / 50</button>
-            <button type="button" class="btn-sm" data-pct-preset="100">100 / 0</button>
-            <button type="button" class="btn-sm" data-pct-preset="0">0 / 100</button>
-          </div>
-        </div>
-
-        <div class="tx-divider"></div>
-
-        <div class="form-group">
-          <label for="tx-attachment">الوسائط والمرفقات (حتى 10 صور أو ملفات PDF)</label>
-          <div class="media-dropzone" id="tx-media-box">
-            <input type="file" id="tx-attachment" name="attachment" accept="image/*,application/pdf" multiple class="visually-hidden">
-            <button type="button" class="media-add-trigger" id="btn-trigger-media">
-              <svg class="ico" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-              <span>اضغط لإضافة صور أو ملفات PDF</span>
-              <small id="tx-media-counter">(0 / 10)</small>
-            </button>
-            <div id="tx-media-grid" class="media-preview-grid" hidden></div>
-          </div>
-        </div>
-
-        <div class="form-group">
-          <label>معاينة التوزيع</label>
-          <div class="split-preview" id="tx-live-preview" aria-live="polite" style="margin-block-end:0;">
-            <div>التوجيه<strong id="prev-drcr">مدين (+)</strong></div>
-            <div><span id="prev-label-a">نصيب ابوادم (25%)</span><strong id="prev-share-a">0.00</strong></div>
-            <div><span id="prev-label-b">نصيب ابواسلام (75%)</span><strong id="prev-share-b">0.00</strong></div>
-          </div>
-        </div>
-
-        <div id="tx-form-error" role="alert" style="color:var(--danger);font-size:0.8rem;font-weight:600;margin-bottom:8px;" hidden></div>
-
-        <div class="fullpage-actions">
-          <button type="submit" class="btn btn-primary" id="tx-submit-btn">حفظ ومزامنة مع الشيت</button>
-          <button type="button" class="btn btn-secondary" data-close-dialog="tx-dialog">إلغاء</button>
-        </div>
-      </form>
-    </div>
-  </dialog>
-
-  <!-- نافذة الإعدادات والربط مع Google Sheet -->
-  <dialog id="settings-dialog" closedby="any" aria-labelledby="settings-dialog-title">
+  <!-- نافذة ربط الشيت من شاشة الدخول فقط -->
+  <dialog id="login-setup-dialog" closedby="any" aria-labelledby="login-setup-title">
     <div class="dialog-header">
-      <h1 id="settings-dialog-title">الإعدادات والربط</h1>
-      <button type="button" class="dialog-close" data-close-dialog="settings-dialog" aria-label="إغلاق">
+      <h1 id="login-setup-title">إعداد رابط Google Sheet</h1>
+      <button type="button" class="dialog-close" data-close-dialog="login-setup-dialog" aria-label="إغلاق">
         <svg class="ico" style="width:18px;height:18px;" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
       </button>
     </div>
     <div class="dialog-body">
-      <form id="settings-api-form" novalidate>
+      <form id="login-setup-form" novalidate>
         <div class="form-group">
-          <label for="settings-api-url">رابط Google Apps Script Web App URL</label>
-          <input
-            type="text"
-            id="settings-api-url"
-            name="apiUrl"
-            dir="ltr"
-            placeholder="https://script.google.com/macros/s/.../exec"
-            autocorrect="off"
-            autocapitalize="none"
-            spellcheck="false"
-          >
-          <small style="color:var(--text-muted);">
-            اتركه فارغاً لوضع المعاينة التجريبي. بعد لصق الرابط يتم التزامن الثنائي تلقائياً مع الشيت.
-          </small>
-        </div>
-        <div class="dialog-actions" style="justify-content:flex-start;flex-wrap:wrap;">
-          <button type="submit" class="btn btn-primary">حفظ الرابط</button>
-          <button type="button" class="btn btn-secondary" id="btn-test-api">فحص الاتصال</button>
-          <button type="button" class="btn btn-secondary" id="btn-reset-api">مسح الرابط</button>
-        </div>
-      </form>
-
-      <hr style="border:none;border-top:1px solid var(--border);margin:18px 0;">
-
-      <div id="admin-users-section" hidden>
-        <h2 style="font-size:0.94rem;color:var(--text);margin:0 0 10px;">إدارة حسابات الدخول (الهاتف وكلمة المرور)</h2>
-        <div id="users-list" style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px;"></div>
-        <form id="settings-user-form">
-          <div class="form-row">
-            <div class="form-group">
-              <label for="user-name">الاسم</label>
-              <input type="text" id="user-name" placeholder="مثال: ابواسلام" required>
-            </div>
-            <div class="form-group">
-              <label for="user-role">الصلاحية</label>
-              <select id="user-role">
-                <option value="staff">موظف (إدخال فقط)</option>
-                <option value="partner_b">شريك (إضافة + تعديل حركاته فقط بدون حذف)</option>
-                <option value="admin">مدير / أدمن عادي</option>
-                <option value="super_admin">مدير النظام (صلاحية عليا + الصندوق)</option>
-              </select>
-            </div>
-          </div>
-          <div class="form-row">
-            <div class="form-group">
-              <label for="user-phone">رقم الهاتف</label>
-              <input type="tel" id="user-phone" inputmode="tel" dir="ltr" placeholder="مثال: 65814909" required>
-            </div>
-            <div class="form-group">
-              <label for="user-password">كلمة المرور</label>
-              <input type="text" id="user-password" placeholder="4 أحرف/أرقام+" minlength="4" required>
-            </div>
-          </div>
-          <button type="submit" class="btn btn-secondary">حفظ / إضافة مستخدم</button>
-        </form>
-      </div>
-    </div>
-  </dialog>
-
-  <!-- نافذة إضافة موظف جديد -->
-  <dialog id="employee-dialog" closedby="any" aria-labelledby="emp-dialog-title">
-    <div class="dialog-header">
-      <h1 id="emp-dialog-title">إضافة موظف جديد</h1>
-      <button type="button" class="dialog-close" data-close-dialog="employee-dialog" aria-label="إغلاق">
-        <svg class="ico" style="width:18px;height:18px;" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-      </button>
-    </div>
-    <div class="dialog-body">
-      <form id="employee-form">
-        <div class="form-group">
-          <label for="new-emp-name">اسم الموظف <span aria-hidden="true">*</span></label>
-          <input type="text" id="new-emp-name" required placeholder="مثال: ابومحمد" autofocus>
+          <label for="login-api-url">رابط Google Apps Script Web App URL</label>
+          <input type="text" id="login-api-url" dir="ltr" placeholder="https://script.google.com/macros/s/.../exec" autocorrect="off" autocapitalize="none" spellcheck="false">
         </div>
         <div class="dialog-actions">
-          <button type="button" class="btn btn-secondary" data-close-dialog="employee-dialog">إلغاء</button>
-          <button type="submit" class="btn btn-primary">إضافة</button>
+          <button type="button" class="btn btn-secondary" data-close-dialog="login-setup-dialog">إلغاء</button>
+          <button type="submit" class="btn btn-primary">حفظ الرابط</button>
         </div>
       </form>
     </div>
