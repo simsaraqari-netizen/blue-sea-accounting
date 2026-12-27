@@ -1266,6 +1266,42 @@
     $('#prev-share-a').textContent = Engine.formatMoney(amount * pctA);
     $('#prev-share-b').textContent = Engine.formatMoney(amount * (1 - pctA));
 
+    // تحديث خيار مصدر الدفع / وجهة التحصيل (يظهر فقط عند إضافة حركة جديدة للعمولات/الإيرادات/المصاريف)
+    const sourceGroup = $('#tx-source-group');
+    const sourceLegend = $('#tx-source-legend');
+    const sourceHint = $('#tx-source-hint');
+    const isEditMode = Boolean($('#tx-row-number').value);
+    const outflowSourceTypes = ['مصاريف', 'اعلانات', 'عمولات موظفين', 'سلف'];
+    const inflowSourceTypes = ['عمولات', 'إيرادات', 'تسديد سلفة'];
+    const isOutflowSrc = outflowSourceTypes.includes(type);
+    const isInflowSrc = inflowSourceTypes.includes(type);
+    if (sourceGroup) {
+      const showSrc = !isEditMode && (isOutflowSrc || isInflowSrc);
+      sourceGroup.hidden = !showSrc;
+      if (showSrc && sourceLegend) {
+        sourceLegend.textContent = isOutflowSrc ? 'مصدر الدفع (دُفع من)' : 'وجهة التحصيل (دخل في)';
+      }
+      if (showSrc && sourceHint) {
+        const srcVal = (document.querySelector('input[name="fundingSource"]:checked') || {}).value || 'cashbox';
+        if (srcVal === 'cashbox') {
+          sourceHint.hidden = true;
+          sourceHint.textContent = '';
+        } else {
+          const who = srcVal === 'partner_a' ? 'ابوادم' : 'ابواسلام';
+          const shareB = amount * (1 - pctA);
+          let netB = 0;
+          if (isOutflowSrc) {
+            netB = (srcVal === 'partner_b' ? amount : 0) - shareB;
+            sourceHint.textContent = `سيُسجَّل تلقائياً: سداد من حساب ${who} (${Engine.formatMoney(amount)}) + المصروف في خطوة واحدة • الأثر على المتبقي لأبواسلام: ${netB >= 0 ? '+' : ''}${Engine.formatMoney(netB)}`;
+          } else {
+            netB = shareB - (srcVal === 'partner_b' ? amount : 0);
+            sourceHint.textContent = `سيُسجَّل تلقائياً: الإيراد + تحصيل إلى حساب ${who} (${Engine.formatMoney(amount)}) في خطوة واحدة • الأثر على المتبقي لأبواسلام: ${netB >= 0 ? '+' : ''}${Engine.formatMoney(netB)}`;
+          }
+          sourceHint.hidden = false;
+        }
+      }
+    }
+
     updateTypeSelectColor();
     const titleBar = $('#tx-auto-title-bar');
     const titlePrev = $('#tx-auto-title-preview');
@@ -1699,6 +1735,8 @@
       pctSlider.addEventListener('change', () => updateLivePreview('slider'));
     }
 
+    $$('input[name="fundingSource"]').forEach((r) => r.addEventListener('change', () => updateLivePreview('init')));
+
     $$('input[name="partner"]').forEach((r) => r.addEventListener('change', () => {
       const defPct = Math.round(Engine.getDefaultPartnerAPct(r.value) * 100);
       $('#tx-custom-pct').value = String(defPct);
@@ -1813,14 +1851,57 @@
           attachments,
           keptAttachmentUrls
         };
+        const fundingSource = !rowNumber
+          ? ((document.querySelector('input[name="fundingSource"]:checked') || {}).value || 'cashbox')
+          : 'cashbox';
+        const isOutflowSrc = ['مصاريف', 'اعلانات', 'عمولات موظفين', 'سلف'].includes(type);
+        const isInflowSrc = ['عمولات', 'إيرادات', 'تسديد سلفة'].includes(type);
+
         if (rowNumber) {
           await apiCall('updateTransaction', { rowNumber: Number(rowNumber), data });
+        } else if (fundingSource !== 'cashbox' && (isOutflowSrc || isInflowSrc)) {
+          const isPartnerA = fundingSource === 'partner_a';
+          const whoName = isPartnerA ? 'ابوادم' : 'ابواسلام';
+          const pCode = isPartnerA ? 'أ' : 'ب';
+          const pPct = isPartnerA ? 1 : 0;
+          if (isOutflowSrc) {
+            await apiCall('addTransaction', {
+              data: {
+                amount,
+                description: `سداد من حساب ${whoName} — ${description}`,
+                type: 'إيداع شركاء',
+                employee: '',
+                date,
+                partner: pCode,
+                customPartnerAPct: pPct
+              }
+            });
+            await apiCall('addTransaction', { data });
+          } else {
+            await apiCall('addTransaction', { data });
+            await apiCall('addTransaction', {
+              data: {
+                amount,
+                description: `تحصيل إلى حساب ${whoName} — ${description}`,
+                type: 'مسحوبات',
+                employee: '',
+                date,
+                partner: pCode,
+                customPartnerAPct: pPct
+              }
+            });
+          }
         } else {
           await apiCall('addTransaction', { data });
         }
         switchView(state.previousView || 'dashboard');
         await syncData(true);
-        showToast(rowNumber ? 'تم تعديل الحركة ومزامنتها في الشيت' : 'تمت إضافة الحركة ومزامنتها في الشيت', 'success');
+        showToast(
+          rowNumber
+            ? 'تم تعديل الحركة ومزامنتها في الشيت'
+            : (fundingSource !== 'cashbox' ? 'تم تسجيل الحركة وتسوية الحساب تلقائياً في الشيت' : 'تمت إضافة الحركة ومزامنتها في الشيت'),
+          'success'
+        );
       } catch (err) {
         let msg = err.message || 'فشل الحفظ';
         if (msg.includes('DriveApp') || msg.includes('drive')) {
