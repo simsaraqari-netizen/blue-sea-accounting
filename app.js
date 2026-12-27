@@ -1266,7 +1266,7 @@
     $('#prev-share-a').textContent = Engine.formatMoney(amount * pctA);
     $('#prev-share-b').textContent = Engine.formatMoney(amount * (1 - pctA));
 
-    // تحديث خيار مصدر الدفع / وجهة التحصيل (يظهر فقط عند إضافة حركة جديدة للعمولات/الإيرادات/المصاريف)
+    // تحديث خيار مصدر الدفع / وجهة التحصيل (يظهر عند الإضافة والتعديل للعمولات/الإيرادات/المصاريف)
     const sourceGroup = $('#tx-source-group');
     const sourceLegend = $('#tx-source-legend');
     const sourceHint = $('#tx-source-hint');
@@ -1276,7 +1276,7 @@
     const isOutflowSrc = outflowSourceTypes.includes(type);
     const isInflowSrc = inflowSourceTypes.includes(type);
     if (sourceGroup) {
-      const showSrc = !isEditMode && (isOutflowSrc || isInflowSrc);
+      const showSrc = isOutflowSrc || isInflowSrc;
       sourceGroup.hidden = !showSrc;
       if (showSrc && sourceLegend) {
         sourceLegend.textContent = isOutflowSrc ? 'مصدر الدفع (دُفع من)' : 'وجهة التحصيل (دخل في)';
@@ -1289,13 +1289,13 @@
         } else {
           const who = srcVal === 'partner_a' ? 'ابوادم' : 'ابواسلام';
           const shareB = amount * (1 - pctA);
-          let netB = 0;
+          const prefix = isEditMode ? 'عند الحفظ سيتم تعديل الحركة وإضافة قيد' : 'سيُسجَّل تلقائياً:';
           if (isOutflowSrc) {
-            netB = (srcVal === 'partner_b' ? amount : 0) - shareB;
-            sourceHint.textContent = `سيُسجَّل تلقائياً: سداد من حساب ${who} (${Engine.formatMoney(amount)}) + المصروف في خطوة واحدة • الأثر على المتبقي لأبواسلام: ${netB >= 0 ? '+' : ''}${Engine.formatMoney(netB)}`;
+            const netB = (srcVal === 'partner_b' ? amount : 0) - shareB;
+            sourceHint.textContent = `${prefix} سداد من حساب ${who} (${Engine.formatMoney(amount)}) • الأثر على المتبقي لأبواسلام: ${netB >= 0 ? '+' : ''}${Engine.formatMoney(netB)}`;
           } else {
-            netB = shareB - (srcVal === 'partner_b' ? amount : 0);
-            sourceHint.textContent = `سيُسجَّل تلقائياً: الإيراد + تحصيل إلى حساب ${who} (${Engine.formatMoney(amount)}) في خطوة واحدة • الأثر على المتبقي لأبواسلام: ${netB >= 0 ? '+' : ''}${Engine.formatMoney(netB)}`;
+            const netB = shareB - (srcVal === 'partner_b' ? amount : 0);
+            sourceHint.textContent = `${prefix} تحصيل إلى حساب ${who} (${Engine.formatMoney(amount)}) • الأثر على المتبقي لأبواسلام: ${netB >= 0 ? '+' : ''}${Engine.formatMoney(netB)}`;
           }
           sourceHint.hidden = false;
         }
@@ -1851,15 +1851,31 @@
           attachments,
           keptAttachmentUrls
         };
-        const fundingSource = !rowNumber
-          ? ((document.querySelector('input[name="fundingSource"]:checked') || {}).value || 'cashbox')
-          : 'cashbox';
+        const fundingSource = (document.querySelector('input[name="fundingSource"]:checked') || {}).value || 'cashbox';
         const isOutflowSrc = ['مصاريف', 'اعلانات', 'عمولات موظفين', 'سلف'].includes(type);
         const isInflowSrc = ['عمولات', 'إيرادات', 'تسديد سلفة'].includes(type);
+        const hasPartnerSource = fundingSource !== 'cashbox' && (isOutflowSrc || isInflowSrc);
 
         if (rowNumber) {
           await apiCall('updateTransaction', { rowNumber: Number(rowNumber), data });
-        } else if (fundingSource !== 'cashbox' && (isOutflowSrc || isInflowSrc)) {
+          if (hasPartnerSource) {
+            const isPartnerA = fundingSource === 'partner_a';
+            const whoName = isPartnerA ? 'ابوادم' : 'ابواسلام';
+            const pCode = isPartnerA ? 'أ' : 'ب';
+            const pPct = isPartnerA ? 1 : 0;
+            await apiCall('addTransaction', {
+              data: {
+                amount,
+                description: isOutflowSrc ? `سداد من حساب ${whoName} — ${description}` : `تحصيل إلى حساب ${whoName} — ${description}`,
+                type: isOutflowSrc ? 'إيداع شركاء' : 'مسحوبات',
+                employee: '',
+                date,
+                partner: pCode,
+                customPartnerAPct: pPct
+              }
+            });
+          }
+        } else if (hasPartnerSource) {
           const isPartnerA = fundingSource === 'partner_a';
           const whoName = isPartnerA ? 'ابوادم' : 'ابواسلام';
           const pCode = isPartnerA ? 'أ' : 'ب';
@@ -1898,8 +1914,8 @@
         await syncData(true);
         showToast(
           rowNumber
-            ? 'تم تعديل الحركة ومزامنتها في الشيت'
-            : (fundingSource !== 'cashbox' ? 'تم تسجيل الحركة وتسوية الحساب تلقائياً في الشيت' : 'تمت إضافة الحركة ومزامنتها في الشيت'),
+            ? (hasPartnerSource ? 'تم تعديل الحركة وإضافة قيد التسوية في الشيت' : 'تم تعديل الحركة ومزامنتها في الشيت')
+            : (hasPartnerSource ? 'تم تسجيل الحركة وتسوية الحساب تلقائياً في الشيت' : 'تمت إضافة الحركة ومزامنتها في الشيت'),
           'success'
         );
       } catch (err) {
