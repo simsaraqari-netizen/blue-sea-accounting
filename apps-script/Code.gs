@@ -86,6 +86,9 @@ function doPost(e) {
       case 'addTransaction':
         return jsonResponse(handleAddTransaction(body.data, user));
 
+      case 'addTransactions':
+        return jsonResponse(handleAddTransactions(body.items, user));
+
       case 'updateTransaction':
         if (role === 'staff') {
           return jsonResponse({ ok: false, error: 'ليس لديك صلاحية تعديل الحركات السابقة' });
@@ -96,7 +99,7 @@ function doPost(e) {
         if (role !== 'super_admin' && role !== 'admin') {
           return jsonResponse({ ok: false, error: 'حذف الحركات متاح للمدير فقط' });
         }
-        return jsonResponse(handleDeleteTransaction(body.rowNumber));
+        return jsonResponse(handleDeleteTransaction(body.rowNumber, user));
 
       case 'addEmployee':
         if (role === 'staff') {
@@ -356,29 +359,46 @@ function handleGetAll(user) {
  * ============================================================================ */
 
 function handleAddTransaction(data, user) {
-  const validationError = validateTransactionData(data);
-  if (validationError) return { ok: false, error: validationError };
+  return handleAddTransactions([data], user);
+}
+
+function handleAddTransactions(items, user) {
+  if (!Array.isArray(items) || items.length === 0) {
+    return { ok: false, error: 'بيانات الحركة مفقودة' };
+  }
+  for (let i = 0; i < items.length; i++) {
+    const validationError = validateTransactionData(items[i]);
+    if (validationError) return { ok: false, error: validationError };
+  }
 
   const lock = LockService.getScriptLock();
   lock.waitLock(15000);
   try {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const sheet = ss.getSheetByName(CONFIG.MAIN_SHEET);
-    const targetRow = findFirstEmptyRow(sheet);
-
-    writeTransactionToRow(sheet, targetRow, data);
+    let targetRow = findFirstEmptyRow(sheet);
+    const ownerPhone = normalizeDigits(user && user.phone);
     if (!String(sheet.getRange(1, 14).getDisplayValue()).trim()) {
       sheet.getRange(1, 14).setValue('أضيف بواسطة');
     }
-    const ownerCell = sheet.getRange(targetRow, 14);
-    try { ownerCell.setNumberFormat('@'); } catch (e) {}
-    ownerCell.setValue(normalizeDigits(user && user.phone));
+
+    const rowNumbers = [];
+    for (let i = 0; i < items.length; i++) {
+      writeTransactionToRow(sheet, targetRow, items[i]);
+      const ownerCell = sheet.getRange(targetRow, 14);
+      try { ownerCell.setNumberFormat('@'); } catch (e) {}
+      ownerCell.setValue(ownerPhone);
+      rowNumbers.push(targetRow);
+      targetRow++;
+    }
     SpreadsheetApp.flush();
 
     return {
       ok: true,
-      rowNumber: targetRow,
-      message: 'تم تسجيل الحركة في الشيت بنجاح (صف ' + targetRow + ')'
+      rowNumber: rowNumbers[rowNumbers.length - 1],
+      rowNumbers: rowNumbers,
+      state: handleGetAll(user),
+      message: 'تم تسجيل الحركة في الشيت بنجاح'
     };
   } finally {
     lock.releaseLock();
@@ -415,6 +435,7 @@ function handleUpdateTransaction(rowNumber, data, user) {
     return {
       ok: true,
       rowNumber: row,
+      state: handleGetAll(user),
       message: 'تم تعديل الحركة في الشيت بنجاح'
     };
   } finally {
@@ -426,7 +447,7 @@ function handleUpdateTransaction(rowNumber, data, user) {
  * حذف حركة مع إصلاح المعادلات التراكمية (منع خطأ #REF!)
  * ============================================================================ */
 
-function handleDeleteTransaction(rowNumber) {
+function handleDeleteTransaction(rowNumber, user) {
   const row = Number(rowNumber);
   if (!row || row < CONFIG.DATA_START_ROW) {
     return { ok: false, error: 'رقم الصف غير صالح للحذف' };
@@ -450,15 +471,16 @@ function handleDeleteTransaction(rowNumber) {
       sheet.getRange('K4').setFormula('=ARRAYFORMULA(IF(A4:A="", "", F4:F * (1 - E4:E)))');
     }
 
-    // إصلاح معادلة الصندوق (I) والمتبقي لابوبسام (L) في الصف الذي حلّ مكان المحذوف
+    // إصلاح معادلة الصندوق (I) والمتبقي لابواسلام (L) في الصف الذي حلّ مكان المحذوف
     const repairRow = row;
     if (repairRow <= sheet.getMaxRows()) {
-      ensureRowFormulas(sheet, repairRow, false);
+      ensureRowFormulas(sheet, repairRow, false, true);
     }
 
     SpreadsheetApp.flush();
     return {
       ok: true,
+      state: user ? handleGetAll(user) : undefined,
       message: 'تم حذف الحركة وتحديث الأرصدة التراكمية بنجاح'
     };
   } finally {
@@ -602,11 +624,16 @@ function saveAttachmentToDrive(attachment, row, desc) {
   return file.getUrl();
 }
 
-function ensureRowFormulas(sheet, row, overwriteE) {
+function ensureRowFormulas(sheet, row, overwriteE, forceRepair) {
   if (overwriteE) {
     sheet.getRange(row, 5).setFormula(
       '=IF(A' + row + '="","", IF(D' + row + '="كلاهما", 25%, IF(D' + row + '="أ", 100%, IF(D' + row + '="ب", 0%, 25%))))'
     );
+  }
+  // تسريع: لا نعيد كتابة معادلات H, I, L إذا كانت موجودة مسبقاً في الصف (إلا عند إصلاح صف بعد الحذف)
+  if (!forceRepair) {
+    const existing = sheet.getRange(row, 8, 1, 5).getFormulas()[0];
+    if (existing[0] && existing[1] && existing[4]) return;
   }
   sheet.getRange(row, 8).setFormula(
     '=IF(A' + row + '="","", IF(OR(G' + row + '="إيرادات", G' + row + '="عمولات", G' + row + '="إيداع شركاء", G' + row + '="تسديد سلفة"), "مدين", IF(OR(G' + row + '="مصاريف", G' + row + '="اعلانات", G' + row + '="مسحوبات", G' + row + '="سلف", G' + row + '="تسديد مستحقات", G' + row + '="عمولات موظفين"), "دائن", "")))'

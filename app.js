@@ -412,6 +412,21 @@
     return false;
   }
 
+  async function applyServerStateOrSync(res) {
+    if (res && res.state && res.state.ok && Array.isArray(res.state.transactions)) {
+      applyPayloadToState(res.state);
+      try {
+        localStorage.setItem(STORAGE_KEYS.CACHED_DATA, JSON.stringify({
+          phone: normalizeDigits(state.phone),
+          savedAt: Date.now(),
+          payload: res.state
+        }));
+      } catch {}
+      return;
+    }
+    await syncData(true);
+  }
+
   async function syncData(silent = false) {
     const syncBtn = $('#btn-sync');
     if (syncBtn) syncBtn.classList.add('spinning');
@@ -1853,14 +1868,15 @@
         const isInflowSrc = ['عمولات', 'إيرادات', 'تسديد سلفة'].includes(type);
         const hasPartnerSource = fundingSource !== 'cashbox' && (isOutflowSrc || isInflowSrc);
 
+        let serverRes = null;
         if (rowNumber) {
-          await apiCall('updateTransaction', { rowNumber: Number(rowNumber), data });
+          serverRes = await apiCall('updateTransaction', { rowNumber: Number(rowNumber), data });
           if (hasPartnerSource) {
             const isPartnerA = fundingSource === 'partner_a';
             const whoName = isPartnerA ? 'ابوادم' : 'ابواسلام';
             const pCode = isPartnerA ? 'أ' : 'ب';
             const pPct = isPartnerA ? 1 : 0;
-            await apiCall('addTransaction', {
+            serverRes = await apiCall('addTransaction', {
               data: {
                 amount,
                 description: isOutflowSrc ? `سداد من حساب ${whoName} — ${description}` : `تحصيل إلى حساب ${whoName} — ${description}`,
@@ -1877,38 +1893,36 @@
           const whoName = isPartnerA ? 'ابوادم' : 'ابواسلام';
           const pCode = isPartnerA ? 'أ' : 'ب';
           const pPct = isPartnerA ? 1 : 0;
-          if (isOutflowSrc) {
-            await apiCall('addTransaction', {
-              data: {
-                amount,
-                description: `سداد من حساب ${whoName} — ${description}`,
-                type: 'إيداع شركاء',
-                employee: '',
-                date,
-                partner: pCode,
-                customPartnerAPct: pPct
+          const mirrorData = {
+            amount,
+            description: isOutflowSrc ? `سداد من حساب ${whoName} — ${description}` : `تحصيل إلى حساب ${whoName} — ${description}`,
+            type: isOutflowSrc ? 'إيداع شركاء' : 'مسحوبات',
+            employee: '',
+            date,
+            partner: pCode,
+            customPartnerAPct: pPct
+          };
+          const items = isOutflowSrc ? [mirrorData, data] : [data, mirrorData];
+          if (isLiveMode()) {
+            try {
+              serverRes = await apiCall('addTransactions', { items });
+            } catch (batchErr) {
+              if (String(batchErr && batchErr.message).includes('أمر غير معروف')) {
+                await apiCall('addTransaction', { data: items[0] });
+                serverRes = await apiCall('addTransaction', { data: items[1] });
+              } else {
+                throw batchErr;
               }
-            });
-            await apiCall('addTransaction', { data });
+            }
           } else {
-            await apiCall('addTransaction', { data });
-            await apiCall('addTransaction', {
-              data: {
-                amount,
-                description: `تحصيل إلى حساب ${whoName} — ${description}`,
-                type: 'مسحوبات',
-                employee: '',
-                date,
-                partner: pCode,
-                customPartnerAPct: pPct
-              }
-            });
+            await apiCall('addTransaction', { data: items[0] });
+            serverRes = await apiCall('addTransaction', { data: items[1] });
           }
         } else {
-          await apiCall('addTransaction', { data });
+          serverRes = await apiCall('addTransaction', { data });
         }
         switchView(state.previousView || 'dashboard');
-        await syncData(true);
+        await applyServerStateOrSync(serverRes);
         showToast(
           rowNumber
             ? (hasPartnerSource ? 'تم تعديل الحركة وإضافة قيد التسوية في الشيت' : 'تم تعديل الحركة ومزامنتها في الشيت')
@@ -1950,21 +1964,34 @@
       if (waEmp) { exportEmployeeStatement(waEmp.dataset.waEmp, 'wa'); return; }
     });
 
-    // تأكيد الحذف (قراءة dialog.returnValue وتصفيرها)
+    // تأكيد الحذف (حذف فوري بصرياً + مزامنة في طلب واحد بدون انتظار مزدوج)
     $('#delete-dialog').addEventListener('close', async () => {
       const dialog = $('#delete-dialog');
       const val = dialog.returnValue;
       dialog.returnValue = '';
-      if (val === 'confirm' && state.pendingDeleteRow) {
+      const rowToDelete = state.pendingDeleteRow;
+      state.pendingDeleteRow = null;
+      if (val === 'confirm' && rowToDelete) {
+        const prevRaw = state.rawTransactions.slice();
+        // تحديث فوري للواجهة (Optimistic UI)
+        state.rawTransactions = state.rawTransactions.filter((t) => t.rowNumber !== rowToDelete);
+        state.transactions = Engine.enrichTransactions(state.rawTransactions, state.openingBalance);
+        state.analytics = Engine.computeAnalytics(state.transactions, state.employees);
+        renderAllViews();
+        showToast('تم حذف الحركة، جارٍ المزامنة مع الشيت...', 'success');
+
         try {
-          await apiCall('deleteTransaction', { rowNumber: state.pendingDeleteRow });
-          await syncData(true);
+          const res = await apiCall('deleteTransaction', { rowNumber: rowToDelete });
+          await applyServerStateOrSync(res);
           showToast('تم حذف الحركة وتحديث الشيت بنجاح', 'success');
         } catch (err) {
+          state.rawTransactions = prevRaw;
+          state.transactions = Engine.enrichTransactions(state.rawTransactions, state.openingBalance);
+          state.analytics = Engine.computeAnalytics(state.transactions, state.employees);
+          renderAllViews();
           showToast(err.message || 'تعذر الحذف', 'error');
         }
       }
-      state.pendingDeleteRow = null;
     });
 
     // إضافة موظف جديد (داخل الصفحة مع بقاء القائمة الجانبية)
