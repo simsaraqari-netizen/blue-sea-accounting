@@ -727,8 +727,12 @@
           <span class="kpi-value ${pBClass}">${Engine.formatMoney(a.partnerB.remaining)}</span>
           <div class="kpi-meta"><span>مسحوبات ابواسلام: <strong class="${a.partnerB.withdrawals > 0 ? 'neg-text' : ''}">${Engine.formatMoney(a.partnerB.withdrawals)}</strong></span></div>
           <div class="kpi-actions">
-            <button type="button" class="btn-sm primary" data-export-partner-b="pdf">كشف PDF</button>
-            <button type="button" class="btn-sm whatsapp" data-export-partner-b="wa">واتساب</button>
+            <button type="button" class="kpi-ico-btn pdf" data-export-partner-b="pdf" aria-label="كشف حساب PDF" title="كشف حساب PDF">
+              <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+            </button>
+            <button type="button" class="kpi-ico-btn wa" data-export-partner-b="wa" aria-label="إرسال واتساب" title="إرسال واتساب">
+              <svg viewBox="0 0 24 24"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+            </button>
           </div>
         </div>
         <div class="kpi-card">

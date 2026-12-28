@@ -995,17 +995,49 @@ body {
   .search-bar input[type="search"] { grid-column: auto; }
 }
 
-.kpi-actions {
-  display: flex;
-  gap: 6px;
-  margin-top: 8px;
+#dashboard-kpis {
+  grid-template-columns: 1fr !important;
 }
 
-.kpi-actions .btn-sm {
-  flex: 1;
-  min-height: 30px;
-  font-size: 0.74rem;
+#dashboard-kpis .kpi-card {
+  position: relative;
 }
+
+.kpi-actions {
+  position: absolute;
+  top: 10px;
+  inset-inline-end: 10px;
+  display: flex;
+  gap: 6px;
+}
+
+.kpi-ico-btn {
+  width: 36px;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  cursor: pointer;
+  padding: 0;
+  transition: background 0.14s ease;
+}
+
+.kpi-ico-btn svg {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.kpi-ico-btn.pdf { color: var(--danger); }
+.kpi-ico-btn.wa { color: #16A34A; }
+.kpi-ico-btn:hover { background: var(--surface-subtle); }
 
 .period-chips {
   display: flex;
