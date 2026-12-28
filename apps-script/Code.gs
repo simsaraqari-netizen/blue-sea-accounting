@@ -105,7 +105,19 @@ function doPost(e) {
         if (role === 'staff') {
           return jsonResponse({ ok: false, error: 'إضافة موظف جديد متاحة للمدير أو الشريك فقط' });
         }
-        return jsonResponse(handleAddEmployee(body.name));
+        return jsonResponse(handleAddEmployee(body.name, body.profile, user));
+
+      case 'updateEmployee':
+        if (role !== 'super_admin' && role !== 'admin') {
+          return jsonResponse({ ok: false, error: 'تعديل بيانات الموظفين متاح للمدير فقط' });
+        }
+        return jsonResponse(handleUpdateEmployee(body.oldName, body.profile, user));
+
+      case 'deleteEmployee':
+        if (role !== 'super_admin' && role !== 'admin') {
+          return jsonResponse({ ok: false, error: 'حذف الموظفين متاح للمدير فقط' });
+        }
+        return jsonResponse(handleDeleteEmployee(body.name, user));
 
       case 'getUsers':
         if (role !== 'super_admin' && role !== 'admin') {
@@ -347,6 +359,7 @@ function handleGetAll(user) {
       partnerB: openingPartnerB
     },
     employees: employees,
+    employeeProfiles: getEmployeeProfiles(),
     transactionTypes: [].concat(CONFIG.INFLOW_TYPES, CONFIG.OUTFLOW_TYPES, CONFIG.SETTLEMENT_TYPES),
     inflowTypes: CONFIG.INFLOW_TYPES,
     outflowTypes: CONFIG.OUTFLOW_TYPES,
@@ -503,15 +516,121 @@ function getSavedEmployees() {
   }
 }
 
-function handleAddEmployee(name) {
-  const clean = String(name || '').trim();
+function getEmployeeProfiles() {
+  const raw = PropertiesService.getScriptProperties().getProperty('EMPLOYEE_PROFILES');
+  if (!raw) return {};
+  try {
+    const obj = JSON.parse(raw);
+    return obj && typeof obj === 'object' ? obj : {};
+  } catch (e) {
+    return {};
+  }
+}
+
+function saveEmployeeProfiles(profiles) {
+  PropertiesService.getScriptProperties().setProperty('EMPLOYEE_PROFILES', JSON.stringify(profiles || {}));
+}
+
+function handleAddEmployee(name, profile, user) {
+  const clean = String((profile && profile.name) || name || '').trim();
   if (!clean) return { ok: false, error: 'يرجى إدخال اسم الموظف' };
   const list = getSavedEmployees();
   if (list.indexOf(clean) === -1) {
     list.push(clean);
     PropertiesService.getScriptProperties().setProperty('CUSTOM_EMPLOYEES', JSON.stringify(list));
   }
-  return { ok: true, name: clean, message: 'تمت إضافة الموظف بنجاح' };
+  if (profile && typeof profile === 'object') {
+    const profiles = getEmployeeProfiles();
+    profiles[clean] = {
+      name: clean,
+      phone: normalizeDigits(profile.phone || ''),
+      title: String(profile.title || '').trim(),
+      notes: String(profile.notes || '').trim()
+    };
+    saveEmployeeProfiles(profiles);
+  }
+  return { ok: true, name: clean, state: user ? handleGetAll(user) : undefined, message: 'تمت إضافة الموظف بنجاح' };
+}
+
+function handleUpdateEmployee(oldName, profile, user) {
+  const oldClean = String(oldName || '').trim();
+  const newName = String((profile && profile.name) || '').trim();
+  if (!oldClean) return { ok: false, error: 'اسم الموظف القديم مفقود' };
+  if (!newName) return { ok: false, error: 'يرجى إدخال اسم الموظف' };
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    // 1. تحديث قائمة الموظفين المحفوظة
+    let list = getSavedEmployees();
+    list = list.map(function(n) { return n === oldClean ? newName : n; });
+    if (list.indexOf(newName) === -1) list.push(newName);
+    PropertiesService.getScriptProperties().setProperty('CUSTOM_EMPLOYEES', JSON.stringify(list));
+
+    // 2. تحديث ملف بيانات الموظف (الهاتف، الوظيفة، الملاحظات)
+    const profiles = getEmployeeProfiles();
+    if (oldClean !== newName && profiles[oldClean]) {
+      delete profiles[oldClean];
+    }
+    profiles[newName] = {
+      name: newName,
+      phone: normalizeDigits((profile && profile.phone) || ''),
+      title: String((profile && profile.title) || '').trim(),
+      notes: String((profile && profile.notes) || '').trim()
+    };
+    saveEmployeeProfiles(profiles);
+
+    // 3. إذا تغيّر الاسم، نحدّث جميع الحركات السابقة في عمود الموظف (C) داخل الشيت
+    if (oldClean !== newName) {
+      const ss = SpreadsheetApp.getActiveSpreadsheet();
+      const sheet = ss.getSheetByName(CONFIG.MAIN_SHEET);
+      if (sheet) {
+        const lastRow = sheet.getLastRow();
+        if (lastRow >= CONFIG.DATA_START_ROW) {
+          const numRows = lastRow - CONFIG.DATA_START_ROW + 1;
+          const rangeC = sheet.getRange(CONFIG.DATA_START_ROW, 3, numRows, 1);
+          const vals = rangeC.getValues();
+          let changed = false;
+          for (let i = 0; i < vals.length; i++) {
+            if (String(vals[i][0] || '').trim() === oldClean) {
+              vals[i][0] = newName;
+              changed = true;
+            }
+          }
+          if (changed) {
+            rangeC.setValues(vals);
+            SpreadsheetApp.flush();
+          }
+        }
+      }
+    }
+
+    return {
+      ok: true,
+      name: newName,
+      state: user ? handleGetAll(user) : undefined,
+      message: 'تم تحديث بيانات الموظف بنجاح'
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function handleDeleteEmployee(name, user) {
+  const clean = String(name || '').trim();
+  if (!clean) return { ok: false, error: 'اسم الموظف غير صالح' };
+  const list = getSavedEmployees().filter(function(n) { return n !== clean; });
+  PropertiesService.getScriptProperties().setProperty('CUSTOM_EMPLOYEES', JSON.stringify(list));
+  const profiles = getEmployeeProfiles();
+  if (profiles[clean]) {
+    delete profiles[clean];
+    saveEmployeeProfiles(profiles);
+  }
+  return {
+    ok: true,
+    state: user ? handleGetAll(user) : undefined,
+    message: 'تم حذف الموظف من القائمة بنجاح'
+  };
 }
 
 /* ============================================================================

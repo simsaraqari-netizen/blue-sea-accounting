@@ -392,6 +392,7 @@
     state.syncedAt = res.syncedAt || Engine.formatNow();
     state.openingBalance = res.openingBalance || { cashbox: 0, partnerB: 0, partnerA: 0 };
     state.employees = res.employees || [];
+    state.employeeProfiles = res.employeeProfiles || {};
     state.rawTransactions = res.transactions || [];
     state.transactions = Engine.enrichTransactions(state.rawTransactions, state.openingBalance);
     state.analytics = Engine.computeAnalytics(state.transactions, state.employees);
@@ -1019,19 +1020,29 @@
           </tr>
         </thead>
         <tbody>
-          ${emps.map((e) => `
+          ${emps.map((e) => {
+            const prof = (state.employeeProfiles && state.employeeProfiles[e.name]) || {};
+            const metaLine = [prof.title, prof.phone].filter(Boolean).join(' • ');
+            return `
             <tr>
-              <td><strong>${esc(e.name)}</strong></td>
+              <td>
+                <strong>${esc(e.name)}</strong>
+                ${metaLine ? `<div style="font-size:0.72rem;color:var(--text-muted);">${esc(metaLine)}</div>` : ''}
+              </td>
               <td class="num">${Engine.formatMoney(e.commissionsCollected)}</td>
               <td class="num">${Engine.formatMoney(e.commissionsPaid)}</td>
               <td class="num">${Engine.formatMoney(e.expensesRecorded)}</td>
               <td class="num"><strong>${Engine.formatMoney(e.netContribution)}</strong></td>
               <td>
-                <button type="button" class="btn-sm" data-print-emp="${esc(e.name)}">PDF</button>
-                <button type="button" class="btn-sm whatsapp" data-wa-emp="${esc(e.name)}">واتساب</button>
+                <div style="display:flex;gap:4px;flex-wrap:wrap;">
+                  <button type="button" class="btn-sm" data-edit-emp="${esc(e.name)}">تعديل</button>
+                  <button type="button" class="btn-sm" data-print-emp="${esc(e.name)}">PDF</button>
+                  <button type="button" class="btn-sm whatsapp" data-wa-emp="${esc(e.name)}">واتساب</button>
+                </div>
               </td>
             </tr>
-          `).join('')}
+          `;
+          }).join('')}
         </tbody>
         <tfoot>
           <tr>
@@ -2035,6 +2046,9 @@
         return;
       }
 
+      const editEmp = e.target.closest('[data-edit-emp]');
+      if (editEmp) { openEmployeeForm(editEmp.dataset.editEmp); return; }
+
       const printEmp = e.target.closest('[data-print-emp]');
       if (printEmp) { exportEmployeeStatement(printEmp.dataset.printEmp, 'pdf'); return; }
 
@@ -2072,26 +2086,74 @@
       }
     });
 
-    // إضافة موظف جديد (داخل الصفحة مع بقاء القائمة الجانبية)
-    $('#btn-add-employee').addEventListener('click', () => {
+    // فتح صفحة إضافة أو تعديل موظف (مع بقاء القائمة الجانبية)
+    function openEmployeeForm(editName = '') {
       $('#employee-form').reset();
+      const isEdit = Boolean(editName);
+      const prof = (isEdit && state.employeeProfiles && state.employeeProfiles[editName]) || {};
+      $('#edit-emp-old-name').value = editName;
+      $('#emp-dialog-title').textContent = isEdit ? `تعديل بيانات الموظف: ${editName}` : 'إضافة موظف جديد';
+      $('#btn-save-employee').textContent = isEdit ? 'حفظ التعديلات' : 'إضافة الموظف';
+      $('#new-emp-name').value = editName || '';
+      $('#new-emp-phone').value = prof.phone || '';
+      $('#new-emp-title').value = prof.title || '';
+      $('#new-emp-notes').value = prof.notes || '';
+      const delBtn = $('#btn-delete-employee');
+      if (delBtn) delBtn.hidden = !isEdit;
       state.previousView = 'employees';
       switchView('employee-form');
       $('#new-emp-name').focus();
-    });
+    }
+
+    $('#btn-add-employee').addEventListener('click', () => openEmployeeForm(''));
+
     $('#employee-form').addEventListener('submit', async (e) => {
       e.preventDefault();
-      const name = ($('#new-emp-name').value || '').trim();
-      if (!name) return;
+      const oldName = ($('#edit-emp-old-name').value || '').trim();
+      const profile = {
+        name: ($('#new-emp-name').value || '').trim(),
+        phone: normalizeDigits($('#new-emp-phone').value || ''),
+        title: ($('#new-emp-title').value || '').trim(),
+        notes: ($('#new-emp-notes').value || '').trim()
+      };
+      if (!profile.name) return;
+      const btn = $('#btn-save-employee');
+      btn.disabled = true;
+      btn.textContent = 'جارٍ الحفظ...';
       try {
-        await apiCall('addEmployee', { name });
+        let res;
+        if (oldName) {
+          res = await apiCall('updateEmployee', { oldName, profile });
+        } else {
+          res = await apiCall('addEmployee', { name: profile.name, profile });
+        }
         switchView('employees');
-        await syncData(true);
-        showToast(`تمت إضافة الموظف "${name}" بنجاح`, 'success');
+        await applyServerStateOrSync(res);
+        showToast(oldName ? `تم تحديث بيانات الموظف "${profile.name}" بنجاح` : `تمت إضافة الموظف "${profile.name}" بنجاح`, 'success');
       } catch (err) {
-        showToast(err.message, 'error');
+        showToast(err.message || 'تعذر حفظ بيانات الموظف', 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = oldName ? 'حفظ التعديلات' : 'إضافة الموظف';
       }
     });
+
+    const delEmpBtn = $('#btn-delete-employee');
+    if (delEmpBtn) {
+      delEmpBtn.addEventListener('click', async () => {
+        const oldName = ($('#edit-emp-old-name').value || '').trim();
+        if (!oldName) return;
+        if (!confirm(`هل تريد حذف الموظف "${oldName}" من القائمة؟ (لن تُحذف حركاته المالية السابقة)`)) return;
+        try {
+          const res = await apiCall('deleteEmployee', { name: oldName });
+          switchView('employees');
+          await applyServerStateOrSync(res);
+          showToast(`تم حذف "${oldName}" من قائمة الموظفين`, 'success');
+        } catch (err) {
+          showToast(err.message || 'تعذر حذف الموظف', 'error');
+        }
+      });
+    }
 
     // أزرار تصدير PDF وواتساب للشركاء
     const printA = $('#btn-print-partner-a');

@@ -483,7 +483,7 @@
         </div>
       </section>
 
-      <!-- صفحة إضافة موظف جديد (مع بقاء القائمة الجانبية دائماً) -->
+      <!-- صفحة إضافة / تعديل بيانات موظف (مع بقاء القائمة الجانبية دائماً) -->
       <section id="view-employee-form" class="view-section" hidden aria-labelledby="emp-dialog-title">
         <div class="card">
           <div class="card-header" style="margin-bottom:14px;">
@@ -495,13 +495,27 @@
             </div>
           </div>
           <form id="employee-form">
+            <input type="hidden" id="edit-emp-old-name" value="">
             <div class="form-group">
               <label for="new-emp-name">اسم الموظف <span aria-hidden="true">*</span></label>
               <input type="text" id="new-emp-name" required placeholder="مثال: ابومحمد">
             </div>
+            <div class="form-group">
+              <label for="new-emp-phone">رقم الهاتف (اختياري)</label>
+              <input type="tel" id="new-emp-phone" inputmode="tel" dir="ltr" placeholder="مثال: 65000000">
+            </div>
+            <div class="form-group">
+              <label for="new-emp-title">الوظيفة / المسمى (اختياري)</label>
+              <input type="text" id="new-emp-title" placeholder="مثال: وسيط عقاري / مندوب">
+            </div>
+            <div class="form-group">
+              <label for="new-emp-notes">ملاحظات (اختياري)</label>
+              <textarea id="new-emp-notes" class="auto-grow-textarea" rows="2" placeholder="أي ملاحظات إضافية عن الموظف..."></textarea>
+            </div>
             <div class="fullpage-actions">
-              <button type="submit" class="btn btn-primary">إضافة الموظف</button>
+              <button type="submit" class="btn btn-primary" id="btn-save-employee">إضافة الموظف</button>
               <button type="button" class="btn btn-secondary" data-back-view>إلغاء</button>
+              <button type="button" class="btn btn-secondary" id="btn-delete-employee" style="color:var(--danger);border-color:var(--danger);" hidden>حذف من القائمة</button>
             </div>
           </form>
         </div>
