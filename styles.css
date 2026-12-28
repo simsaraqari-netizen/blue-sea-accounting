@@ -1196,6 +1196,9 @@ fieldset.radio-group {
   gap: 8px;
   margin-top: 6px;
 }
+.radio-pills.radio-pills-2 {
+  grid-template-columns: repeat(2, 1fr);
+}
 
 .radio-pill input {
   position: absolute;

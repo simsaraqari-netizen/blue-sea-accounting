@@ -1511,20 +1511,22 @@
     if (sourceGroup) {
       const showSrc = isOutflowSrc || isInflowSrc;
       sourceGroup.hidden = !showSrc;
-      const nonePill = $('#source-none-pill');
-      if (nonePill) nonePill.hidden = !isEditMode;
       if (showSrc && sourceLegend) {
         sourceLegend.textContent = isOutflowSrc ? 'مصدر الدفع (دُفع من)' : 'وجهة التحصيل (دخل في)';
       }
       if (showSrc && sourceHint) {
-        const srcVal = (document.querySelector('input[name="fundingSource"]:checked') || {}).value || 'cashbox';
-        if (srcVal === 'cashbox') {
+        const srcVal = (document.querySelector('input[name="fundingSource"]:checked') || {}).value || '';
+        if (!srcVal) {
           sourceHint.hidden = true;
           sourceHint.textContent = '';
         } else {
           const who = srcVal === 'partner_a' ? 'ابوادم' : 'ابواسلام';
           const shareB = amount * (1 - pctA);
-          const prefix = isEditMode ? 'عند الحفظ سيتم تعديل الحركة وإضافة قيد' : 'سيُسجَّل تلقائياً:';
+          const editRowNum = Number($('#tx-row-number').value || 0);
+          const hasExistingLink = isEditMode && state.linkedMap && Boolean(state.linkedMap[editRowNum]);
+          const prefix = isEditMode
+            ? (hasExistingLink ? 'سيُحدَّث القيد المرتبط تلقائياً:' : 'سيُضاف قيد تسوية:')
+            : 'سيُسجَّل تلقائياً:';
           if (isOutflowSrc) {
             const netB = (srcVal === 'partner_b' ? amount : 0) - shareB;
             sourceHint.textContent = `${prefix} سداد من حساب ${who} (${Engine.formatMoney(amount)}) • الأثر على المتبقي لأبواسلام: ${netB >= 0 ? '+' : ''}${Engine.formatMoney(netB)}`;
@@ -1600,8 +1602,16 @@
       $('#tx-custom-pct').value = String(savedPct);
       const isStandardPct = savedPct === 0 || savedPct === 25 || savedPct === 100;
       setPctEditorOpen(!isStandardPct);
-      const srcNone = $('#source-cashbox');
-      if (srcNone) srcNone.checked = true;
+      const srcA = $('#source-partner-a');
+      const srcB = $('#source-partner-b');
+      if (srcA) srcA.checked = false;
+      if (srcB) srcB.checked = false;
+      const existingLink = state.linkedMap && state.linkedMap[tx.rowNumber];
+      const peerTx = existingLink ? state.transactions.find((t) => t.rowNumber === existingLink.linkedRow) : null;
+      if (peerTx) {
+        if (peerTx.partner === 'أ' && srcA) srcA.checked = true;
+        else if (peerTx.partner === 'ب' && srcB) srcB.checked = true;
+      }
       state.mediaItems = parseAttachmentUrls(tx.attachmentUrl).map((url) => ({ kind: 'existing', url }));
     } else {
       $('#tx-dialog-title').textContent = 'تسجيل حركة مالية جديدة';
@@ -2243,16 +2253,16 @@
           attachments,
           keptAttachmentUrls
         };
-        const fundingSource = (document.querySelector('input[name="fundingSource"]:checked') || {}).value || 'cashbox';
+        const fundingSource = (document.querySelector('input[name="fundingSource"]:checked') || {}).value || '';
         const isOutflowSrc = Engine.getDrCr(type) === 'دائن' && !['مسحوبات', 'تسديد مستحقات'].includes(type);
         const isInflowSrc = Engine.getDrCr(type) === 'مدين' && type !== 'إيداع شركاء';
-        const hasPartnerSource = fundingSource !== 'cashbox' && (isOutflowSrc || isInflowSrc);
+        const hasPartnerSource = Boolean(fundingSource) && (isOutflowSrc || isInflowSrc);
 
         const isPartnerA = fundingSource === 'partner_a';
         const whoName = isPartnerA ? 'ابوادم' : 'ابواسلام';
         const pCode = isPartnerA ? 'أ' : 'ب';
         const pPct = isPartnerA ? 1 : 0;
-        const mirrorData = hasPartnerSource ? {
+        let mirrorData = hasPartnerSource ? {
           amount,
           description: isOutflowSrc ? `سداد من حساب ${whoName} — ${description}` : `تحصيل إلى حساب ${whoName} — ${description}`,
           type: isOutflowSrc ? 'إيداع شركاء' : 'مسحوبات',
@@ -2262,12 +2272,16 @@
           customPartnerAPct: pPct
         } : null;
 
-        // التحقق مما إذا كانت الحركة المعدّلة مرتبطة بحركة أخرى لتحديثها تلقائياً معها
+        // التحقق مما إذا كانت الحركة المعدّلة مرتبطة بحركة أخرى لتحديثها تلقائياً معها دون تكرار
         const existingLink = rowNumber && state.linkedMap ? state.linkedMap[Number(rowNumber)] : null;
         const linkedPeerTx = existingLink ? state.transactions.find((t) => t.rowNumber === existingLink.linkedRow) : null;
-        const linkedPeerUpdate = (rowNumber && linkedPeerTx && !mirrorData) ? (() => {
-          if (existingLink.role === 'origin') {
-            return {
+        let linkedPeerUpdate = null;
+        if (rowNumber && linkedPeerTx) {
+          if (mirrorData) {
+            linkedPeerUpdate = { rowNumber: linkedPeerTx.rowNumber, data: mirrorData };
+            mirrorData = null; // تحديث القيد المرتبط الموجود بدلاً من إنشاء قيد ثانٍ مكرر
+          } else if (existingLink.role === 'origin') {
+            linkedPeerUpdate = {
               rowNumber: linkedPeerTx.rowNumber,
               data: {
                 amount,
@@ -2279,20 +2293,21 @@
                 customPartnerAPct: linkedPeerTx.partnerAPct
               }
             };
+          } else {
+            linkedPeerUpdate = {
+              rowNumber: linkedPeerTx.rowNumber,
+              data: {
+                amount,
+                description: linkedPeerTx.description,
+                type: linkedPeerTx.type,
+                employee: linkedPeerTx.employee || '',
+                date,
+                partner: linkedPeerTx.partner,
+                customPartnerAPct: linkedPeerTx.partnerAPct
+              }
+            };
           }
-          return {
-            rowNumber: linkedPeerTx.rowNumber,
-            data: {
-              amount,
-              description: linkedPeerTx.description,
-              type: linkedPeerTx.type,
-              employee: linkedPeerTx.employee || '',
-              date,
-              partner: linkedPeerTx.partner,
-              customPartnerAPct: linkedPeerTx.partnerAPct
-            }
-          };
-        })() : null;
+        }
 
         // تحديث فوري للواجهة (Optimistic UI) عند عدم وجود مرفقات جديدة قيد الرفع
         const useOptimistic = newMedia.length === 0;
