@@ -430,7 +430,7 @@
       state.customCatalog = mergeCatalogs(state.customCatalog, res.customCatalog);
       saveLocalCatalog(state.customCatalog);
     }
-    Engine.registerCustomTypes(state.customCatalog.types);
+    if (Engine && typeof Engine.registerCustomTypes === 'function') Engine.registerCustomTypes(state.customCatalog.types);
     state.rawTransactions = res.transactions || [];
     state.transactions = Engine.enrichTransactions(state.rawTransactions, state.openingBalance);
     state.linkedMap = buildLinkedMap(state.transactions);
@@ -1685,7 +1685,11 @@
         localStorage.setItem(STORAGE_KEYS.SESSION_AUTH, JSON.stringify({ phone, password }));
         $('#login-screen').hidden = true;
         $('#app-shell').hidden = false;
-        await syncData(true);
+        try {
+          await syncData(true);
+        } catch (syncErr) {
+          showToast(syncErr.message || 'تعذر تحميل البيانات — اضغط تحديث', 'error');
+        }
       } catch (err) {
         state.phone = '';
         state.password = '';
@@ -1958,7 +1962,7 @@
         if (!name) { showToast('اكتب اسم نوع المعاملة الجديد أولاً', 'error'); return; }
         state.customCatalog = mergeCatalogs(state.customCatalog, { types: [{ name, direction }], details: {} });
         saveLocalCatalog(state.customCatalog);
-        Engine.registerCustomTypes(state.customCatalog.types);
+        if (Engine && typeof Engine.registerCustomTypes === 'function') Engine.registerCustomTypes(state.customCatalog.types);
         populateSelects();
         $('#tx-type').value = name;
         $('#new-tx-type-name').value = '';
@@ -2594,8 +2598,8 @@
         await syncData(true);
         return;
       } catch (err) {
-        if (hadCache && !String(err && err.message).includes('غير صحيحة')) {
-          return; // حافظ على البيانات المحلية إذا كان هناك انقطاع مؤقت في الشبكة
+        if (!String(err && err.message).includes('غير صحيحة')) {
+          return; // لا تخرج المستخدم أبداً إلا إذا كانت بيانات الدخول غير صحيحة فعلاً
         }
         localStorage.removeItem(STORAGE_KEYS.SESSION_AUTH);
         localStorage.removeItem(STORAGE_KEYS.CACHED_DATA);

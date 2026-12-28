@@ -1,4 +1,4 @@
-const CACHE_NAME = 'blue-sea-accounting-v67';
+const CACHE_NAME = 'blue-sea-accounting-v68';
 const ASSETS = [
   './',
   './index.html',
