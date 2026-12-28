@@ -1634,7 +1634,6 @@ select.type-outflow {
   width: 100%;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-inline-start: 3px solid var(--brand-accent);
   border-radius: var(--radius);
   overflow: hidden;
   box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
