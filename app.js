@@ -1544,6 +1544,7 @@
     }
 
     updateTypeSelectColor();
+    $$('#tx-form select').forEach((s) => s.classList.toggle('is-empty', !s.value));
   }
 
   function applyDefaultSplitForType(type) {

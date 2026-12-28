@@ -2105,3 +2105,24 @@ html, body {
   #print-statement th, #print-statement td { border: 1px solid #CBD5E1; padding: 6px 8px; text-align: right; }
   #print-statement th { background: #F1F5F9; }
 }
+
+/* شفافية خفيفة للنصوص الإرشادية داخل بوكسات صفحة الإدخال والتعديل */
+#view-tx-form input::placeholder,
+#view-tx-form textarea::placeholder {
+  color: var(--text-muted);
+  opacity: 0.55;
+}
+#view-tx-form select.is-empty {
+  color: color-mix(in srgb, var(--text-muted) 60%, transparent);
+}
+#view-tx-form select option {
+  color: var(--text);
+}
+#view-tx-form .radio-pill label small,
+#view-tx-form .media-add-trigger,
+#view-tx-form .tx-smart-shares > span {
+  opacity: 0.7;
+}
+#view-tx-form .radio-pill input:checked + label small {
+  opacity: 0.85;
+}
