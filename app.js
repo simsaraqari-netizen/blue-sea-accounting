@@ -685,7 +685,7 @@
     const filterEmpSel = $('#filter-employee');
     const curFilterEmp = filterEmpSel.value;
 
-    txEmpSel.innerHTML = '<option value="">— بدون موظف —</option>' +
+    txEmpSel.innerHTML = '<option value="">الموظف (اختياري — بدون موظف)</option>' +
       empNames.map((n) => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
     filterEmpSel.innerHTML = '<option value="">كل الموظفين</option>' +
       empNames.map((n) => `<option value="${esc(n)}">${esc(n)}</option>`).join('');

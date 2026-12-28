@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://lh3.googleusercontent.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./styles.css?v=79">
+  <link rel="stylesheet" href="./styles.css?v=80">
   <script>
     (function(){
       var t = localStorage.getItem('bs_theme_v1');
@@ -326,16 +326,16 @@
             <input type="hidden" id="tx-row-number" name="rowNumber">
 
             <div class="form-group">
-              <label for="tx-amount">المبلغ <span aria-hidden="true">*</span></label>
-              <input type="text" id="tx-amount" name="amount" inputmode="decimal" placeholder="0.00" required enterkeyhint="next">
+              <label for="tx-amount" class="visually-hidden">المبلغ</label>
+              <input type="text" id="tx-amount" name="amount" inputmode="decimal" placeholder="المبلغ * (مثال: 50.00)" required enterkeyhint="next">
             </div>
 
             <div class="form-group">
-              <div class="label-action-row">
-                <label for="tx-type">نوع المعاملة <span aria-hidden="true">*</span></label>
-                <button type="button" class="btn-sm" id="btn-toggle-add-type">+ نوع جديد</button>
+              <label for="tx-type" class="visually-hidden">نوع المعاملة</label>
+              <div class="inline-add-row">
+                <select id="tx-type" name="type" required aria-label="نوع المعاملة"></select>
+                <button type="button" class="btn-sm" id="btn-toggle-add-type" style="flex-shrink:0;min-height:39px;">+ نوع</button>
               </div>
-              <select id="tx-type" name="type" required></select>
               <div id="tx-add-type-box" class="inline-add-box" hidden>
                 <div class="inline-add-row">
                   <input type="text" id="new-tx-type-name" placeholder="اسم نوع المعاملة الجديد (مثال: رواتب / تأمينات)">
@@ -352,11 +352,11 @@
             </div>
 
             <div class="form-group" id="tx-detail-group" hidden>
-              <div class="label-action-row">
-                <label for="tx-detail">التفصيل (نوع الإيراد / المصروف)</label>
-                <button type="button" class="btn-sm" id="btn-toggle-add-detail">+ تفصيل جديد</button>
+              <label for="tx-detail" class="visually-hidden">التفصيل</label>
+              <div class="inline-add-row">
+                <select id="tx-detail" name="detail" aria-label="التفصيل"></select>
+                <button type="button" class="btn-sm" id="btn-toggle-add-detail" style="flex-shrink:0;min-height:39px;">+ تفصيل</button>
               </div>
-              <select id="tx-detail" name="detail"></select>
               <div id="tx-add-detail-box" class="inline-add-box" hidden>
                 <input type="text" id="new-tx-detail-name" placeholder="اكتب التفصيل الجديد (مثال: صيانة / تقييم عقاري)">
                 <div class="inline-add-row">
@@ -367,15 +367,15 @@
             </div>
 
             <div class="form-group">
-              <label for="tx-employee">الموظف (اختياري)</label>
-              <select id="tx-employee" name="employee">
-                <option value="">— بدون موظف —</option>
+              <label for="tx-employee" class="visually-hidden">الموظف (اختياري)</label>
+              <select id="tx-employee" name="employee" aria-label="الموظف">
+                <option value="">الموظف (اختياري — بدون موظف)</option>
               </select>
             </div>
 
             <div class="form-group">
-              <label for="tx-description">البيان</label>
-              <textarea id="tx-description" name="description" class="auto-grow-textarea" rows="1" placeholder="مثال: شقة الجابرية أو شهر 7 (يتمدد تلقائياً حتى 5 أسطر)"></textarea>
+              <label for="tx-description" class="visually-hidden">البيان</label>
+              <textarea id="tx-description" name="description" class="auto-grow-textarea" rows="1" placeholder="البيان / التفاصيل (اختياري — مثال: شقة الجابرية)"></textarea>
             </div>
 
             <div id="tx-auto-title-bar" class="auto-title-bar" hidden>
@@ -384,8 +384,8 @@
             </div>
 
             <div class="form-group">
-              <label for="tx-date">التاريخ والوقت</label>
-              <input type="text" id="tx-date" name="date" dir="ltr" placeholder="dd-MM-yyyy HH:mm">
+              <label for="tx-date" class="visually-hidden">التاريخ والوقت</label>
+              <input type="text" id="tx-date" name="date" dir="ltr" placeholder="التاريخ والوقت (dd-MM-yyyy HH:mm)">
             </div>
 
             <div class="tx-divider"></div>
@@ -458,7 +458,7 @@
             <div class="tx-divider"></div>
 
             <div class="form-group">
-              <label for="tx-attachment">الوسائط والمرفقات (حتى 10 صور أو ملفات PDF)</label>
+              <label for="tx-attachment" class="visually-hidden">الوسائط والمرفقات</label>
               <div class="media-dropzone" id="tx-media-box">
                 <input type="file" id="tx-attachment" name="attachment" accept="image/*,application/pdf" multiple class="visually-hidden">
                 <button type="button" class="media-add-trigger" id="btn-trigger-media">
@@ -471,7 +471,6 @@
             </div>
 
             <div class="form-group">
-              <label>معاينة التوزيع</label>
               <div class="split-preview" id="tx-live-preview" aria-live="polite" style="margin-block-end:0;">
                 <div>التوجيه<strong id="prev-drcr">مدين (+)</strong></div>
                 <div><span id="prev-label-a">نصيب ابوادم (25%)</span><strong id="prev-share-a">0.00</strong></div>
@@ -687,8 +686,8 @@
   <!-- حاوية طباعة PDF لكشوف الحسابات -->
   <section id="print-statement" aria-hidden="true"></section>
 
-  <script src="./accounting.js?v=79"></script>
-  <script src="./demo-data.js?v=79"></script>
-  <script src="./app.js?v=79"></script>
+  <script src="./accounting.js?v=80"></script>
+  <script src="./demo-data.js?v=80"></script>
+  <script src="./app.js?v=80"></script>
 </body>
 </html>
