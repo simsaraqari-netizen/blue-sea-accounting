@@ -1652,11 +1652,26 @@ select.type-outflow {
 .tx-linked-group > .tx-item.tx-card-mirror {
   background: var(--mirror-bg);
   border-inline-start: none;
+  padding: 9px 14px;
+  gap: 5px;
 }
 .tx-linked-group > .tx-item.tx-card-mirror .tx-row-title {
-  font-size: 0.82rem;
+  font-size: 0.78rem;
   font-weight: 600;
   color: var(--text-secondary);
+}
+.tx-linked-group > .tx-item.tx-card-mirror .tx-amount {
+  font-size: 0.88rem;
+}
+.tx-linked-group > .tx-item.tx-card-mirror .badge {
+  font-size: 0.66rem;
+  padding: 1px 6px;
+}
+.tx-linked-group > .tx-item.tx-card-mirror .tx-row-meta {
+  font-size: 0.68rem;
+}
+.tx-linked-group > .tx-item.tx-card-mirror .tx-footer {
+  font-size: 0.66rem;
 }
 
 /* منع التكبير التلقائي (Auto-Zoom) والانزياح الأفقي على هواتف الآيفون والأندرويد */
