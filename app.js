@@ -1431,12 +1431,22 @@
     if (drawerCashbox) drawerCashbox.open = false;
   }
 
-  function switchView(viewName) {
+  function switchView(viewName, opts = {}) {
+    if (!Array.isArray(state.viewHistory)) state.viewHistory = [];
+    if (!opts.fromBack && state.activeView && state.activeView !== viewName) {
+      state.viewHistory.push(state.activeView);
+      if (state.viewHistory.length > 20) state.viewHistory.shift();
+    }
+    if (viewName === 'dashboard') {
+      state.viewHistory = [];
+    }
     state.activeView = viewName;
     $$('.view-section').forEach((sec) => { sec.hidden = sec.id !== `view-${viewName}`; });
     $$('.side-link[data-view]').forEach((btn) => { btn.classList.toggle('active', btn.dataset.view === viewName); });
     const settingsSideBtn = $('#sidebar-settings-btn');
     if (settingsSideBtn) settingsSideBtn.classList.toggle('active', viewName === 'settings');
+    const backBtn = $('#btn-header-back');
+    if (backBtn) backBtn.hidden = viewName === 'dashboard';
     const headerTitle = $('#header-title');
     if (headerTitle) headerTitle.textContent = state.spreadsheetTitle || 'المحاسب العقاري';
     closeDrawer();
@@ -1444,6 +1454,15 @@
       renderReports();
     }
     window.scrollTo({ top: 0, behavior: 'instant' });
+  }
+
+  function goBackOneStep() {
+    if (Array.isArray(state.viewHistory) && state.viewHistory.length > 0) {
+      const prev = state.viewHistory.pop();
+      switchView(prev || 'dashboard', { fromBack: true });
+    } else {
+      switchView(state.previousView && state.previousView !== state.activeView ? state.previousView : 'dashboard', { fromBack: true });
+    }
   }
 
   function setupDialogLightDismissFallback() {
@@ -1593,7 +1612,7 @@
 
     // أزرار الرجوع من صفحات النماذج إلى الصفحة السابقة
     $$('[data-back-view]').forEach((btn) => {
-      btn.addEventListener('click', () => switchView(state.previousView || 'dashboard'));
+      btn.addEventListener('click', () => goBackOneStep());
     });
 
     // حفظ رابط Apps Script
@@ -1727,10 +1746,17 @@
       }
       syncData(false);
     };
+    const headerBackBtn = $('#btn-header-back');
+    if (headerBackBtn) {
+      headerBackBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        goBackOneStep();
+      });
+    }
     const appHeader = $('#app-header');
     if (appHeader) {
       appHeader.addEventListener('click', (e) => {
-        if (e.target.closest('.header-actions, #btn-open-drawer')) return;
+        if (e.target.closest('.header-actions, #btn-open-drawer, #btn-header-back')) return;
         handleHeaderHomeRefresh();
       });
     }
