@@ -7,10 +7,42 @@
     API_URL: 'bs_api_url_v1',
     SESSION_AUTH: 'bs_saved_session_v1',
     CACHED_DATA: 'bs_cached_data_v1',
+    CUSTOM_CATALOG: 'bs_custom_catalog_v1',
     DEMO_TX: 'bs_demo_tx_v1',
     DEMO_EMPS: 'bs_demo_emps_v1',
     DEMO_USERS: 'bs_demo_users_v1'
   };
+
+  function loadLocalCatalog() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(STORAGE_KEYS.CUSTOM_CATALOG) || 'null');
+      if (parsed && typeof parsed === 'object') {
+        return {
+          types: Array.isArray(parsed.types) ? parsed.types : [],
+          details: parsed.details && typeof parsed.details === 'object' ? parsed.details : {}
+        };
+      }
+    } catch {}
+    return { types: [], details: {} };
+  }
+
+  function saveLocalCatalog(cat) {
+    try { localStorage.setItem(STORAGE_KEYS.CUSTOM_CATALOG, JSON.stringify(cat)); } catch {}
+  }
+
+  function mergeCatalogs(a, b) {
+    const typesMap = new Map();
+    [...(a.types || []), ...(b.types || [])].forEach((t) => {
+      if (t && t.name) typesMap.set(String(t.name).trim(), { name: String(t.name).trim(), direction: t.direction === 'inflow' ? 'inflow' : 'outflow' });
+    });
+    const details = {};
+    const allKeys = new Set([...Object.keys(a.details || {}), ...Object.keys(b.details || {})]);
+    allKeys.forEach((k) => {
+      const merged = Array.from(new Set([...((a.details && a.details[k]) || []), ...((b.details && b.details[k]) || [])].map((x) => String(x || '').trim()).filter(Boolean)));
+      if (merged.length) details[k] = merged;
+    });
+    return { types: Array.from(typesMap.values()), details };
+  }
 
   const savedSession = (() => {
     try { return JSON.parse(localStorage.getItem(STORAGE_KEYS.SESSION_AUTH) || 'null') || {}; }
@@ -33,6 +65,7 @@
     syncedAt: '',
     openingBalance: { cashbox: 0, partnerB: 0, partnerA: 0 },
     employees: [],
+    customCatalog: loadLocalCatalog(),
     rawTransactions: [],
     transactions: [],
     analytics: null,
@@ -393,6 +426,11 @@
     state.openingBalance = res.openingBalance || { cashbox: 0, partnerB: 0, partnerA: 0 };
     state.employees = res.employees || [];
     state.employeeProfiles = res.employeeProfiles || {};
+    if (res.customCatalog) {
+      state.customCatalog = mergeCatalogs(state.customCatalog, res.customCatalog);
+      saveLocalCatalog(state.customCatalog);
+    }
+    Engine.registerCustomTypes(state.customCatalog.types);
     state.rawTransactions = res.transactions || [];
     state.transactions = Engine.enrichTransactions(state.rawTransactions, state.openingBalance);
     state.analytics = Engine.computeAnalytics(state.transactions, state.employees);
@@ -505,12 +543,29 @@
   }
 
   function getDetailOptionsForType(type) {
+    const savedCustom = (state.customCatalog && state.customCatalog.details && state.customCatalog.details[type]) || [];
+    const mergeOpts = (defaults, dynamic = []) => {
+      const out = [];
+      const seen = new Set();
+      [...defaults, ...savedCustom, ...dynamic].forEach((x) => {
+        const clean = String(x || '').trim();
+        if (clean && clean !== 'أخرى' && !seen.has(clean)) {
+          seen.add(clean);
+          out.push(clean);
+        }
+      });
+      out.push('أخرى');
+      return out;
+    };
+
     if (type === 'عمولات') {
-      return ['إيجار', 'بيع', 'بدل', 'إدارة أملاك', 'أخرى'];
+      return mergeOpts(['إيجار', 'بيع', 'بدل', 'إدارة أملاك']);
+    }
+    if (type === 'إيرادات') {
+      return mergeOpts(['إيراد عام', 'إيجار', 'عمولة']);
     }
     if (type === 'مصاريف') {
       const defaults = ['شحن رصيد هاتف', 'شحن رصيد إعلانات', 'إيجار مكتب', 'إقامة', 'إنترنت وراوتر', 'ضيافة ومستلزمات'];
-      const seen = new Set(defaults);
       const dynamic = [];
       state.transactions.forEach((tx) => {
         if (tx.type !== 'مصاريف' || !tx.description) return;
@@ -522,26 +577,28 @@
           clean = clean.replace(new RegExp(`\\s*(إلى|الي|لـ?|من)\\s*${tx.employee.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}.*$`), '').trim();
           clean = clean.replace(new RegExp(`\\s*${tx.employee.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`), '').trim();
         }
-        if (clean.length >= 2 && clean.length <= 36 && !seen.has(clean) && clean !== 'أخرى') {
-          seen.add(clean);
+        if (clean.length >= 2 && clean.length <= 36 && clean !== 'أخرى') {
           dynamic.push(clean);
         }
       });
-      return [...defaults, ...dynamic.slice(0, 20), 'أخرى'];
+      return mergeOpts(defaults, dynamic.slice(0, 20));
     }
     if (type === 'اعلانات') {
       const defaults = ['شحن رصيد إعلانات', 'فورسيل', 'إعلان ممول'];
-      const seen = new Set(defaults);
       const dynamic = [];
       state.transactions.forEach((tx) => {
         if (tx.type !== 'اعلانات' || !tx.description) return;
         let clean = tx.description.replace(/[\r\n]+/g, ' ').replace(/^(اعلانات|إعلانات|إعلان|اعلان)\s+/g, '').trim();
-        if (clean.length >= 2 && clean.length <= 36 && !seen.has(clean) && clean !== 'أخرى') {
-          seen.add(clean);
+        if (clean.length >= 2 && clean.length <= 36 && clean !== 'أخرى') {
           dynamic.push(clean);
         }
       });
-      return [...defaults, ...dynamic.slice(0, 12), 'أخرى'];
+      return mergeOpts(defaults, dynamic.slice(0, 12));
+    }
+    // أي نوع مخصص أضافه المستخدم يظهر له التفصيل أيضاً
+    const isCustomType = (state.customCatalog && state.customCatalog.types || []).some((t) => t.name === type);
+    if (isCustomType || savedCustom.length > 0) {
+      return mergeOpts([], []);
     }
     return null; // أنواع لا تحتاج تفصيلاً مثل مسحوبات، إيداع شركاء، سلف...
   }
@@ -1316,8 +1373,8 @@
     const isEditMode = Boolean($('#tx-row-number').value);
     const outflowSourceTypes = ['مصاريف', 'اعلانات', 'عمولات موظفين', 'سلف'];
     const inflowSourceTypes = ['عمولات', 'إيرادات', 'تسديد سلفة'];
-    const isOutflowSrc = outflowSourceTypes.includes(type);
-    const isInflowSrc = inflowSourceTypes.includes(type);
+    const isOutflowSrc = Engine.getDrCr(type) === 'دائن' && !['مسحوبات', 'تسديد مستحقات'].includes(type);
+    const isInflowSrc = Engine.getDrCr(type) === 'مدين' && type !== 'إيداع شركاء';
     // إخفاء خيار "كلاهما (25% / 75%)" في المصاريف ليكون الأساس 100% مع زر تغيير النسبة
     const bothPill = $('#partner-both-pill');
     if (bothPill) {
@@ -1363,7 +1420,7 @@
   }
 
   function applyDefaultSplitForType(type) {
-    const isInflow = ['عمولات', 'إيرادات', 'تسديد سلفة'].includes(type);
+    const isInflow = Engine.getDrCr(type) === 'مدين' && type !== 'إيداع شركاء';
     if (isInflow) {
       const rBoth = $('#partner-both');
       if (rBoth) rBoth.checked = true;
@@ -1817,6 +1874,66 @@
       }
       updateLivePreview('radio');
     });
+    // إضافة نوع معاملة جديد أو تفصيل جديد وحفظه دائماً في الموقع والشيت
+    const toggleAddTypeBtn = $('#btn-toggle-add-type');
+    const addTypeBox = $('#tx-add-type-box');
+    const saveNewTypeBtn = $('#btn-save-new-type');
+    if (toggleAddTypeBtn && addTypeBox) {
+      toggleAddTypeBtn.addEventListener('click', () => {
+        addTypeBox.hidden = !addTypeBox.hidden;
+        if (!addTypeBox.hidden) $('#new-tx-type-name').focus();
+      });
+    }
+    if (saveNewTypeBtn) {
+      saveNewTypeBtn.addEventListener('click', () => {
+        const name = ($('#new-tx-type-name').value || '').trim();
+        const direction = $('#new-tx-type-dir').value === 'inflow' ? 'inflow' : 'outflow';
+        if (!name) { showToast('اكتب اسم نوع المعاملة الجديد أولاً', 'error'); return; }
+        state.customCatalog = mergeCatalogs(state.customCatalog, { types: [{ name, direction }], details: {} });
+        saveLocalCatalog(state.customCatalog);
+        Engine.registerCustomTypes(state.customCatalog.types);
+        populateSelects();
+        $('#tx-type').value = name;
+        $('#new-tx-type-name').value = '';
+        if (addTypeBox) addTypeBox.hidden = true;
+        updateDetailSelect(name);
+        if (!$('#tx-row-number').value) applyDefaultSplitForType(name);
+        updateLivePreview('radio');
+        showToast(`تمت إضافة "${name}" وحفظها في القائمة`, 'success');
+        if (isLiveMode()) {
+          apiCall('saveCustomCatalog', { catalog: state.customCatalog }).catch(() => {});
+        }
+      });
+    }
+
+    const toggleAddDetailBtn = $('#btn-toggle-add-detail');
+    const addDetailBox = $('#tx-add-detail-box');
+    const saveNewDetailBtn = $('#btn-save-new-detail');
+    if (toggleAddDetailBtn && addDetailBox) {
+      toggleAddDetailBtn.addEventListener('click', () => {
+        addDetailBox.hidden = !addDetailBox.hidden;
+        if (!addDetailBox.hidden) $('#new-tx-detail-name').focus();
+      });
+    }
+    if (saveNewDetailBtn) {
+      saveNewDetailBtn.addEventListener('click', () => {
+        const curType = $('#tx-type').value;
+        const detName = ($('#new-tx-detail-name').value || '').trim();
+        if (!curType || !detName) { showToast('اكتب اسم التفصيل الجديد أولاً', 'error'); return; }
+        state.customCatalog = mergeCatalogs(state.customCatalog, { types: [], details: { [curType]: [detName] } });
+        saveLocalCatalog(state.customCatalog);
+        updateDetailSelect(curType);
+        $('#tx-detail').value = detName;
+        $('#new-tx-detail-name').value = '';
+        if (addDetailBox) addDetailBox.hidden = true;
+        updateLivePreview('init');
+        showToast(`تمت إضافة "${detName}" وحفظها في القائمة`, 'success');
+        if (isLiveMode()) {
+          apiCall('saveCustomCatalog', { catalog: state.customCatalog }).catch(() => {});
+        }
+      });
+    }
+
     const togglePctBtn = $('#btn-toggle-custom-pct');
     if (togglePctBtn) {
       togglePctBtn.addEventListener('click', () => {
@@ -1959,8 +2076,8 @@
           keptAttachmentUrls
         };
         const fundingSource = (document.querySelector('input[name="fundingSource"]:checked') || {}).value || 'cashbox';
-        const isOutflowSrc = ['مصاريف', 'اعلانات', 'عمولات موظفين', 'سلف'].includes(type);
-        const isInflowSrc = ['عمولات', 'إيرادات', 'تسديد سلفة'].includes(type);
+        const isOutflowSrc = Engine.getDrCr(type) === 'دائن' && !['مسحوبات', 'تسديد مستحقات'].includes(type);
+        const isInflowSrc = Engine.getDrCr(type) === 'مدين' && type !== 'إيداع شركاء';
         const hasPartnerSource = fundingSource !== 'cashbox' && (isOutflowSrc || isInflowSrc);
 
         const isPartnerA = fundingSource === 'partner_a';

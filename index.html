@@ -339,13 +339,35 @@
             </div>
 
             <div class="form-group">
-              <label for="tx-type">نوع المعاملة <span aria-hidden="true">*</span></label>
+              <div class="label-action-row">
+                <label for="tx-type">نوع المعاملة <span aria-hidden="true">*</span></label>
+                <button type="button" class="btn-sm" id="btn-toggle-add-type">+ نوع جديد</button>
+              </div>
               <select id="tx-type" name="type" required></select>
+              <div id="tx-add-type-box" class="inline-add-box" hidden>
+                <input type="text" id="new-tx-type-name" placeholder="اسم نوع المعاملة الجديد (مثال: رواتب / تأمينات)">
+                <div class="inline-add-row">
+                  <select id="new-tx-type-dir" aria-label="اتجاه النوع الجديد">
+                    <option value="outflow">منصرف (- مصروف)</option>
+                    <option value="inflow">وارد (+ إيراد)</option>
+                  </select>
+                  <button type="button" class="btn-sm primary" id="btn-save-new-type">حفظ وإضافة</button>
+                </div>
+              </div>
             </div>
 
             <div class="form-group" id="tx-detail-group" hidden>
-              <label for="tx-detail">التفصيل</label>
+              <div class="label-action-row">
+                <label for="tx-detail">التفصيل (نوع الإيراد / المصروف)</label>
+                <button type="button" class="btn-sm" id="btn-toggle-add-detail">+ تفصيل جديد</button>
+              </div>
               <select id="tx-detail" name="detail"></select>
+              <div id="tx-add-detail-box" class="inline-add-box" hidden>
+                <div class="inline-add-row">
+                  <input type="text" id="new-tx-detail-name" placeholder="اكتب التفصيل الجديد (مثال: صيانة / تقييم عقاري)">
+                  <button type="button" class="btn-sm primary" id="btn-save-new-detail">حفظ وإضافة</button>
+                </div>
+              </div>
             </div>
 
             <div class="form-group">

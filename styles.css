@@ -1493,6 +1493,36 @@ select.type-outflow {
   font-size: 0.86rem !important;
 }
 
+.label-action-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.label-action-row label {
+  margin-bottom: 0;
+}
+.inline-add-box {
+  margin-top: 8px;
+  padding: 10px;
+  border: 1px solid var(--brand-border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.inline-add-box[hidden] { display: none; }
+.inline-add-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.inline-add-row > :first-child {
+  flex: 1;
+}
+
 .pct-summary-bar {
   display: flex;
   align-items: center;

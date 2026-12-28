@@ -119,6 +119,12 @@ function doPost(e) {
         }
         return jsonResponse(handleDeleteEmployee(body.name, user));
 
+      case 'saveCustomCatalog':
+        if (role === 'staff') {
+          return jsonResponse({ ok: false, error: 'تعديل التصنيفات متاح للمدير أو الشريك فقط' });
+        }
+        return jsonResponse(handleSaveCustomCatalog(body.catalog));
+
       case 'getUsers':
         if (role !== 'super_admin' && role !== 'admin') {
           return jsonResponse({ ok: false, error: 'إدارة المستخدمين متاحة للمدير فقط' });
@@ -360,9 +366,10 @@ function handleGetAll(user) {
     },
     employees: employees,
     employeeProfiles: getEmployeeProfiles(),
-    transactionTypes: [].concat(CONFIG.INFLOW_TYPES, CONFIG.OUTFLOW_TYPES, CONFIG.SETTLEMENT_TYPES),
-    inflowTypes: CONFIG.INFLOW_TYPES,
-    outflowTypes: CONFIG.OUTFLOW_TYPES,
+    customCatalog: getCustomCatalog(),
+    transactionTypes: [].concat(getAllInflowTypes(), getAllOutflowTypes(), CONFIG.SETTLEMENT_TYPES),
+    inflowTypes: getAllInflowTypes(),
+    outflowTypes: getAllOutflowTypes(),
     transactions: transactions
   };
 }
@@ -637,12 +644,71 @@ function handleDeleteEmployee(name, user) {
  * دوال مساعدة لكتابة الصفوف والحفاظ على المعادلات
  * ============================================================================ */
 
+function getCustomCatalog() {
+  const raw = PropertiesService.getScriptProperties().getProperty('CUSTOM_CATALOG_JSON');
+  if (!raw) return { types: [], details: {} };
+  try {
+    const parsed = JSON.parse(raw);
+    return {
+      types: Array.isArray(parsed.types) ? parsed.types : [],
+      details: parsed.details && typeof parsed.details === 'object' ? parsed.details : {}
+    };
+  } catch (e) {
+    return { types: [], details: {} };
+  }
+}
+
+function handleSaveCustomCatalog(catalog) {
+  if (!catalog || typeof catalog !== 'object') return { ok: false, error: 'بيانات غير صالحة' };
+  const cleanTypes = [];
+  const seenT = {};
+  (Array.isArray(catalog.types) ? catalog.types : []).forEach(function(item) {
+    const name = String((item && item.name) || '').trim();
+    const direction = item && item.direction === 'inflow' ? 'inflow' : 'outflow';
+    if (name && !seenT[name]) {
+      seenT[name] = true;
+      cleanTypes.push({ name: name, direction: direction });
+    }
+  });
+  const cleanDetails = {};
+  if (catalog.details && typeof catalog.details === 'object') {
+    Object.keys(catalog.details).forEach(function(k) {
+      const arr = Array.isArray(catalog.details[k]) ? catalog.details[k] : [];
+      const uniq = [];
+      arr.forEach(function(v) {
+        const s = String(v || '').trim();
+        if (s && uniq.indexOf(s) === -1) uniq.push(s);
+      });
+      if (uniq.length) cleanDetails[k] = uniq;
+    });
+  }
+  const merged = { types: cleanTypes, details: cleanDetails };
+  PropertiesService.getScriptProperties().setProperty('CUSTOM_CATALOG_JSON', JSON.stringify(merged));
+  return { ok: true, customCatalog: merged, message: 'تم حفظ التصنيفات بنجاح' };
+}
+
+function getAllInflowTypes() {
+  const list = CONFIG.INFLOW_TYPES.slice();
+  getCustomCatalog().types.forEach(function(t) {
+    if (t.direction === 'inflow' && list.indexOf(t.name) === -1) list.push(t.name);
+  });
+  return list;
+}
+
+function getAllOutflowTypes() {
+  const list = CONFIG.OUTFLOW_TYPES.slice();
+  getCustomCatalog().types.forEach(function(t) {
+    if (t.direction === 'outflow' && list.indexOf(t.name) === -1) list.push(t.name);
+  });
+  return list;
+}
+
 function validateTransactionData(data) {
   if (!data || typeof data !== 'object') return 'بيانات الحركة مفقودة';
   if (!String(data.description || '').trim()) return 'يرجى إدخال البيان';
   const amount = Number(data.amount);
   if (isNaN(amount) || amount <= 0) return 'يرجى إدخال مبلغ صحيح أكبر من صفر';
-  const allTypes = [].concat(CONFIG.INFLOW_TYPES, CONFIG.OUTFLOW_TYPES, CONFIG.SETTLEMENT_TYPES);
+  const allTypes = [].concat(getAllInflowTypes(), getAllOutflowTypes(), CONFIG.SETTLEMENT_TYPES);
   if (allTypes.indexOf(data.type) === -1) return 'نوع المعاملة غير معتمد في الشيت';
   if (['أ', 'ب', 'كلاهما'].indexOf(data.partner) === -1) return 'يرجى اختيار الشريك (أ / ب / كلاهما)';
   return null;
@@ -691,8 +757,11 @@ function writeTransactionToRow(sheet, row, data) {
     );
   }
 
-  // ضمان وجود معادلات H, I, L في هذا الصف
-  ensureRowFormulas(sheet, row, false);
+  // ضمان وجود معادلات H, I, L في هذا الصف (مع دعم أنواع المعاملات المخصصة)
+  const isCustomType = CONFIG.INFLOW_TYPES.indexOf(txType) === -1 &&
+                       CONFIG.OUTFLOW_TYPES.indexOf(txType) === -1 &&
+                       CONFIG.SETTLEMENT_TYPES.indexOf(txType) === -1;
+  ensureRowFormulas(sheet, row, false, isCustomType);
 
   // حفظ المرفقات (حتى 10 صور أو ملفات PDF) في Google Drive ووضع روابطها في العمود M (13) مفصولة بسطر جديد
   const hasNewArr = Array.isArray(data.attachments) && data.attachments.length > 0;
@@ -754,14 +823,18 @@ function ensureRowFormulas(sheet, row, overwriteE, forceRepair) {
     const existing = sheet.getRange(row, 8, 1, 5).getFormulas()[0];
     if (existing[0] && existing[1] && existing[4]) return;
   }
+  const inOr = getAllInflowTypes().map(function(t) { return 'G' + row + '="' + t.replace(/"/g, '') + '"'; }).join(', ');
+  const outOr = getAllOutflowTypes().map(function(t) { return 'G' + row + '="' + t.replace(/"/g, '') + '"'; }).join(', ');
+  const inMainOr = getAllInflowTypes().filter(function(t) { return t !== 'إيداع شركاء' && t !== 'تسديد سلفة'; }).map(function(t) { return 'G' + row + '="' + t.replace(/"/g, '') + '"'; }).join(', ');
+  const outMainOr = getAllOutflowTypes().filter(function(t) { return t !== 'مسحوبات' && t !== 'سلف' && t !== 'تسديد مستحقات'; }).map(function(t) { return 'G' + row + '="' + t.replace(/"/g, '') + '"'; }).join(', ');
   sheet.getRange(row, 8).setFormula(
-    '=IF(A' + row + '="","", IF(OR(G' + row + '="إيرادات", G' + row + '="عمولات", G' + row + '="إيداع شركاء", G' + row + '="تسديد سلفة"), "مدين", IF(OR(G' + row + '="مصاريف", G' + row + '="اعلانات", G' + row + '="مسحوبات", G' + row + '="سلف", G' + row + '="تسديد مستحقات", G' + row + '="عمولات موظفين"), "دائن", "")))'
+    '=IF(A' + row + '="","", IF(OR(' + inOr + '), "مدين", IF(OR(' + outOr + '), "دائن", "")))'
   );
   sheet.getRange(row, 9).setFormula(
-    '=IF(A' + row + '="","", I' + (row - 1) + ' + IF(OR(G' + row + '="إيرادات", G' + row + '="عمولات", G' + row + '="إيداع شركاء", G' + row + '="تسديد سلفة"), F' + row + ', IF(OR(G' + row + '="مصاريف", G' + row + '="اعلانات", G' + row + '="مسحوبات", G' + row + '="سلف", G' + row + '="تسديد مستحقات", G' + row + '="عمولات موظفين"), -F' + row + ', 0)))'
+    '=IF(A' + row + '="","", I' + (row - 1) + ' + IF(OR(' + inOr + '), F' + row + ', IF(OR(' + outOr + '), -F' + row + ', 0)))'
   );
   sheet.getRange(row, 12).setFormula(
-    '=IF(A' + row + '="","", L' + (row - 1) + ' + IF(OR(G' + row + '="إيرادات", G' + row + '="عمولات"), K' + row + ', 0) - IF(OR(G' + row + '="مصاريف", G' + row + '="اعلانات", G' + row + '="عمولات موظفين"), K' + row + ', 0) + IF(OR(G' + row + '="إيداع شركاء", G' + row + '="تسديد سلفة"), K' + row + ', 0) - IF(OR(G' + row + '="مسحوبات", G' + row + '="سلف", G' + row + '="تسديد مستحقات"), K' + row + ', 0))'
+    '=IF(A' + row + '="","", L' + (row - 1) + ' + IF(OR(' + inMainOr + '), K' + row + ', 0) - IF(OR(' + outMainOr + '), K' + row + ', 0) + IF(OR(G' + row + '="إيداع شركاء", G' + row + '="تسديد سلفة"), K' + row + ', 0) - IF(OR(G' + row + '="مسحوبات", G' + row + '="سلف", G' + row + '="تسديد مستحقات"), K' + row + ', 0))'
   );
 }
 

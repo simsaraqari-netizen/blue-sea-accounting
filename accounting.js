@@ -267,12 +267,25 @@ window.AccountingEngine = (() => {
     return lines.join('\n');
   }
 
+  function registerCustomTypes(customTypes) {
+    if (!Array.isArray(customTypes)) return;
+    customTypes.forEach((item) => {
+      const name = String((item && item.name) || '').trim();
+      const dir = (item && item.direction) === 'inflow' ? 'inflow' : 'outflow';
+      if (!name) return;
+      if (dir === 'inflow' && !INFLOW_TYPES.includes(name)) INFLOW_TYPES.push(name);
+      if (dir === 'outflow' && !OUTFLOW_TYPES.includes(name)) OUTFLOW_TYPES.push(name);
+      if (!ALL_TYPES.includes(name)) ALL_TYPES.push(name);
+    });
+  }
+
   return {
     INFLOW_TYPES,
     OUTFLOW_TYPES,
     SETTLEMENT_TYPES,
     ALL_TYPES,
     TYPE_COLORS,
+    registerCustomTypes,
     getDefaultPartnerAPct,
     getDrCr,
     round2,
