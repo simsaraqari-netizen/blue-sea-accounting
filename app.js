@@ -1974,10 +1974,17 @@
     const toggleAddTypeBtn = $('#btn-toggle-add-type');
     const addTypeBox = $('#tx-add-type-box');
     const saveNewTypeBtn = $('#btn-save-new-type');
+    const cancelNewTypeBtn = $('#btn-cancel-new-type');
     if (toggleAddTypeBtn && addTypeBox) {
       toggleAddTypeBtn.addEventListener('click', () => {
         addTypeBox.hidden = !addTypeBox.hidden;
         if (!addTypeBox.hidden) $('#new-tx-type-name').focus();
+      });
+    }
+    if (cancelNewTypeBtn && addTypeBox) {
+      cancelNewTypeBtn.addEventListener('click', () => {
+        $('#new-tx-type-name').value = '';
+        addTypeBox.hidden = true;
       });
     }
     if (saveNewTypeBtn) {
@@ -2005,10 +2012,17 @@
     const toggleAddDetailBtn = $('#btn-toggle-add-detail');
     const addDetailBox = $('#tx-add-detail-box');
     const saveNewDetailBtn = $('#btn-save-new-detail');
+    const cancelNewDetailBtn = $('#btn-cancel-new-detail');
     if (toggleAddDetailBtn && addDetailBox) {
       toggleAddDetailBtn.addEventListener('click', () => {
         addDetailBox.hidden = !addDetailBox.hidden;
         if (!addDetailBox.hidden) $('#new-tx-detail-name').focus();
+      });
+    }
+    if (cancelNewDetailBtn && addDetailBox) {
+      cancelNewDetailBtn.addEventListener('click', () => {
+        $('#new-tx-detail-name').value = '';
+        addDetailBox.hidden = true;
       });
     }
     if (saveNewDetailBtn) {

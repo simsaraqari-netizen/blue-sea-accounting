@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://lh3.googleusercontent.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./styles.css?v=77">
+  <link rel="stylesheet" href="./styles.css?v=78">
   <script>
     (function(){
       var t = localStorage.getItem('bs_theme_v1');
@@ -337,13 +337,16 @@
               </div>
               <select id="tx-type" name="type" required></select>
               <div id="tx-add-type-box" class="inline-add-box" hidden>
-                <input type="text" id="new-tx-type-name" placeholder="اسم نوع المعاملة الجديد (مثال: رواتب / تأمينات)">
                 <div class="inline-add-row">
-                  <select id="new-tx-type-dir" aria-label="اتجاه النوع الجديد">
-                    <option value="outflow">منصرف (- مصروف)</option>
-                    <option value="inflow">وارد (+ إيراد)</option>
+                  <input type="text" id="new-tx-type-name" placeholder="اسم نوع المعاملة الجديد (مثال: رواتب / تأمينات)">
+                  <select id="new-tx-type-dir" aria-label="اتجاه النوع الجديد" style="flex:0 0 auto;width:auto;">
+                    <option value="outflow">منصرف (-)</option>
+                    <option value="inflow">وارد (+)</option>
                   </select>
-                  <button type="button" class="btn-sm primary" id="btn-save-new-type">حفظ وإضافة</button>
+                </div>
+                <div class="inline-add-row">
+                  <button type="button" class="btn-sm primary" id="btn-save-new-type" style="flex:1;min-height:36px;">حفظ وإضافة</button>
+                  <button type="button" class="btn-sm" id="btn-cancel-new-type" style="min-height:36px;padding:0 14px;">إلغاء</button>
                 </div>
               </div>
             </div>
@@ -355,9 +358,10 @@
               </div>
               <select id="tx-detail" name="detail"></select>
               <div id="tx-add-detail-box" class="inline-add-box" hidden>
+                <input type="text" id="new-tx-detail-name" placeholder="اكتب التفصيل الجديد (مثال: صيانة / تقييم عقاري)">
                 <div class="inline-add-row">
-                  <input type="text" id="new-tx-detail-name" placeholder="اكتب التفصيل الجديد (مثال: صيانة / تقييم عقاري)">
-                  <button type="button" class="btn-sm primary" id="btn-save-new-detail">حفظ وإضافة</button>
+                  <button type="button" class="btn-sm primary" id="btn-save-new-detail" style="flex:1;min-height:36px;">حفظ وإضافة</button>
+                  <button type="button" class="btn-sm" id="btn-cancel-new-detail" style="min-height:36px;padding:0 14px;">إلغاء</button>
                 </div>
               </div>
             </div>
@@ -683,8 +687,8 @@
   <!-- حاوية طباعة PDF لكشوف الحسابات -->
   <section id="print-statement" aria-hidden="true"></section>
 
-  <script src="./accounting.js?v=77"></script>
-  <script src="./demo-data.js?v=77"></script>
-  <script src="./app.js?v=77"></script>
+  <script src="./accounting.js?v=78"></script>
+  <script src="./demo-data.js?v=78"></script>
+  <script src="./app.js?v=78"></script>
 </body>
 </html>
