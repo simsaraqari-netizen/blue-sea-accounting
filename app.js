@@ -1282,6 +1282,12 @@
     const lblB = $('#prev-label-b');
     if (lblA) lblA.textContent = `نصيب ابوادم (${pctADisp}%)`;
     if (lblB) lblB.textContent = `نصيب ابواسلام (${pctBDisp}%)`;
+    const pctSummaryEl = $('#tx-pct-summary-text');
+    if (pctSummaryEl) {
+      if (pctADisp >= 100) pctSummaryEl.innerHTML = 'النسبة: <strong>100% ابوادم</strong>';
+      else if (pctADisp <= 0) pctSummaryEl.innerHTML = 'النسبة: <strong>100% ابواسلام</strong>';
+      else pctSummaryEl.innerHTML = `النسبة: <strong>${pctADisp}% ابوادم / ${pctBDisp}% ابواسلام</strong>`;
+    }
 
     const drCr = Engine.getDrCr(type);
     $('#prev-drcr').textContent = drCr === 'مدين' ? 'مدين (+ وارد)' : (drCr === 'دائن' ? 'دائن (- منصرف)' : 'تحت التسوية');
@@ -1334,6 +1340,31 @@
     }
   }
 
+  function applyDefaultSplitForType(type) {
+    const isInflow = ['عمولات', 'إيرادات', 'تسديد سلفة'].includes(type);
+    if (isInflow) {
+      const rBoth = $('#partner-both');
+      if (rBoth) rBoth.checked = true;
+      $('#tx-custom-pct').value = '25';
+    } else {
+      // في المصاريف الأساس 100% (حسب المستخدم المسجّل حالياً مع إمكانية التبديل بضغطة)
+      const isB = state.role === 'partner_b';
+      const rTarget = $(isB ? '#partner-b' : '#partner-a');
+      if (rTarget) rTarget.checked = true;
+      $('#tx-custom-pct').value = isB ? '0' : '100';
+    }
+  }
+
+  function setPctEditorOpen(open) {
+    const wrap = $('#tx-pct-editor-wrap');
+    const btn = $('#btn-toggle-custom-pct');
+    if (wrap) wrap.hidden = !open;
+    if (btn) {
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      btn.textContent = open ? 'إخفاء النسبة' : 'تغيير النسبة';
+    }
+  }
+
   function openTxDialog(prefillType = '', editRowNumber = null) {
     const form = $('#tx-form');
     form.reset();
@@ -1358,15 +1389,19 @@
       $('#tx-date').value = tx.date;
       const rad = document.querySelector(`input[name="partner"][value="${CSS.escape(tx.partner)}"]`);
       if (rad) rad.checked = true;
-      $('#tx-custom-pct').value = String(Math.round(tx.partnerAPct * 10000) / 100);
+      const savedPct = Math.round(tx.partnerAPct * 10000) / 100;
+      $('#tx-custom-pct').value = String(savedPct);
+      const isStandardPct = savedPct === 0 || savedPct === 25 || savedPct === 100;
+      setPctEditorOpen(!isStandardPct);
       state.mediaItems = parseAttachmentUrls(tx.attachmentUrl).map((url) => ({ kind: 'existing', url }));
     } else {
       $('#tx-dialog-title').textContent = 'تسجيل حركة مالية جديدة';
       $('#tx-submit-btn').textContent = 'حفظ ومزامنة مع الشيت';
       $('#tx-date').value = Engine.formatNow();
-      $('#tx-custom-pct').value = '25';
       if (prefillType) $('#tx-type').value = prefillType;
       updateDetailSelect($('#tx-type').value);
+      applyDefaultSplitForType($('#tx-type').value);
+      setPctEditorOpen(false);
     }
 
     renderMediaGrid();
@@ -1724,11 +1759,21 @@
       });
     }
 
-    // معاينة النموذج المباشرة + التزامن الذكي بين نوع المعاملة والتفصيل والعنوان التلقائي
+    // معاينة النموذج المباشرة + التزامن الذكي بين نوع المعاملة والتفصيل والعنوان التلقائي والنسبة الافتراضية
     $('#tx-type').addEventListener('change', () => {
       updateDetailSelect($('#tx-type').value);
-      updateLivePreview('init');
+      if (!$('#tx-row-number').value) {
+        applyDefaultSplitForType($('#tx-type').value);
+      }
+      updateLivePreview('radio');
     });
+    const togglePctBtn = $('#btn-toggle-custom-pct');
+    if (togglePctBtn) {
+      togglePctBtn.addEventListener('click', () => {
+        const wrap = $('#tx-pct-editor-wrap');
+        setPctEditorOpen(wrap ? wrap.hidden : true);
+      });
+    }
     ['#tx-amount', '#tx-detail', '#tx-description', '#tx-employee'].forEach((sel) => {
       const el = $(sel);
       if (!el) return;
