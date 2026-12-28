@@ -4,9 +4,10 @@
   --brand-accent-hover: #1D4ED8;
   --brand-soft: #EFF6FF;
   --brand-border: #BFDBFE;
-  --bg: #ECEFF3;
+  --bg: #DFE5EC;
   --surface: #FFFFFF;
-  --surface-subtle: #E2E7EE;
+  --surface-subtle: #F1F4F8;
+  --mirror-bg: #F1F4F8;
   --text: #0F172A;
   --text-secondary: #334155;
   --text-muted: #64748B;
@@ -30,9 +31,10 @@
   --brand-accent-hover: #60A5FA;
   --brand-soft: rgba(59, 130, 246, 0.14);
   --brand-border: rgba(59, 130, 246, 0.35);
-  --bg: #0B0F19;
+  --bg: #070B14;
   --surface: #111827;
-  --surface-subtle: #1E293B;
+  --surface-subtle: #1A2438;
+  --mirror-bg: #162033;
   --text: #F8FAFC;
   --text-secondary: #CBD5E1;
   --text-muted: #94A3B8;
@@ -1648,7 +1650,7 @@ select.type-outflow {
   border-top: 1px dashed var(--border-strong);
 }
 .tx-linked-group > .tx-item.tx-card-mirror {
-  background: var(--surface-subtle);
+  background: var(--mirror-bg);
   border-inline-start: none;
 }
 
