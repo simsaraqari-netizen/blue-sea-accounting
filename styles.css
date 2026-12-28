@@ -1659,6 +1659,50 @@ select.type-outflow {
   color: var(--text-secondary);
 }
 
+/* منع التكبير التلقائي (Auto-Zoom) والانزياح الأفقي على هواتف الآيفون والأندرويد */
+html, body {
+  max-width: 100%;
+  overflow-x: clip;
+  touch-action: manipulation;
+  -webkit-text-size-adjust: 100%;
+}
+.app-layout, .app-content, .app-main, .view-section, .card {
+  max-width: 100%;
+  min-width: 0;
+}
+@media (max-width: 767px) {
+  input, select, textarea {
+    font-size: 16px !important;
+  }
+  .search-bar select {
+    font-size: 13px !important;
+  }
+  .header-inner {
+    gap: 4px;
+  }
+  .header-add-btn {
+    padding: 0 8px;
+    font-size: 0.72rem;
+    min-height: 34px;
+  }
+  .header-back-btn {
+    min-width: 36px;
+    min-height: 36px;
+  }
+  .header-home-btn .brand-title {
+    font-size: 0.84rem;
+  }
+  .drawer-menu-btn {
+    min-width: 38px;
+    min-height: 38px;
+    padding: 4px;
+  }
+  .drawer-menu-btn svg {
+    width: 26px;
+    height: 22px;
+  }
+}
+
 .num.neg, .neg-text { color: var(--danger) !important; font-weight: 700; }
 .num.pos, .pos-text { color: var(--success) !important; font-weight: 700; }
 
