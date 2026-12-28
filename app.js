@@ -1750,7 +1750,8 @@
         showToast(url ? 'تم حفظ رابط Google Sheet بنجاح' : 'تم التبديل لوضع المعاينة التجريبي', 'success');
       });
     }
-    $('#btn-settings').addEventListener('click', openSettings);
+    const btnSettings = $('#btn-settings');
+    if (btnSettings) btnSettings.addEventListener('click', openSettings);
     const connectNowBtn = $('#btn-connect-now');
     if (connectNowBtn) connectNowBtn.addEventListener('click', () => { closeDrawer(); openSettings(); });
 
@@ -1836,7 +1837,8 @@
     });
 
     // مزامنة وخروج ومسح الكاش
-    $('#btn-sync').addEventListener('click', () => syncData(false));
+    const syncBtnEl = $('#btn-sync');
+    if (syncBtnEl) syncBtnEl.addEventListener('click', () => { closeDrawer(); syncData(false); });
     $$('[data-clear-cache]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         showToast('جارٍ مسح الكاش وتسريع التطبيق...');
@@ -1897,18 +1899,20 @@
         goBackOneStep();
       });
     }
+    const headerAddBtn = $('#btn-header-add');
+    if (headerAddBtn) {
+      headerAddBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        openTxDialog();
+      });
+    }
     const appHeader = $('#app-header');
     if (appHeader) {
       appHeader.addEventListener('click', (e) => {
-        if (e.target.closest('.header-actions, #btn-open-drawer, #btn-header-back')) return;
+        if (e.target.closest('.header-actions, #btn-open-drawer, #btn-header-back, #btn-header-add')) return;
         handleHeaderHomeRefresh();
       });
     }
-    $('#fab-add').addEventListener('click', () => openTxDialog());
-
-    $$('[data-quick-type]').forEach((btn) => {
-      btn.addEventListener('click', () => openTxDialog(btn.dataset.quickType));
-    });
 
     // فلاتر السجل (مع Debounce 150ms للبحث وترقيم تدريجي سريع)
     const filterForm = $('#ledger-filter-form');

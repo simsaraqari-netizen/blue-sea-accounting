@@ -97,8 +97,9 @@
             </div>
           </div>
         </div>
-        <button type="button" class="icon-btn sidebar-close-btn" id="btn-close-drawer" aria-label="إغلاق القائمة">
-          <svg class="ico" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        <button type="button" class="btn-sm sidebar-close-btn" id="btn-close-drawer" aria-label="رجوع" style="display:inline-flex;align-items:center;gap:4px;min-height:38px;padding:0 12px;font-weight:700;">
+          <svg class="ico" style="width:20px;height:20px;stroke-width:2.5;" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+          <span>رجوع</span>
         </button>
       </div>
 
@@ -137,6 +138,10 @@
           <svg class="ico" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
           <span>ربط Google Sheet (وضع تجريبي)</span>
         </button>
+        <button type="button" class="side-link" id="btn-sync">
+          <svg class="ico" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+          <span>تحديث ومزامنة البيانات</span>
+        </button>
         <button type="button" class="side-link" data-toggle-theme>
           <svg class="ico" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
           <span class="theme-label">الوضع الليلي</span>
@@ -164,30 +169,31 @@
     <div class="app-content">
     <header class="app-header" id="app-header" title="اضغط للعودة للرئيسية وتحديث التطبيق">
       <div class="header-inner">
-        <div class="brand-wrap" style="flex:1;min-width:0;">
-          <button type="button" class="icon-btn header-back-btn" id="btn-header-back" aria-label="رجوع للخلف" title="رجوع" hidden>
+        <div class="header-start-group">
+          <button type="button" class="header-back-btn" id="btn-header-back" aria-label="رجوع للخلف" title="رجوع" hidden>
             <svg class="ico" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
           </button>
-          <button type="button" class="icon-btn menu-btn" id="btn-open-drawer" aria-label="فتح القائمة" aria-controls="app-sidebar" aria-expanded="false">
-            <svg class="ico" viewBox="0 0 24 24"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
-          </button>
-          <button type="button" class="header-home-btn" id="header-home-btn" aria-label="العودة للرئيسية وتحديث التطبيق">
-            <h1 class="brand-title" id="header-title">المحاسب العقاري</h1>
-            <div class="brand-sub">
-              <span class="sync-dot" id="sync-dot"></span>
-              <span id="header-role-status">متصل بالشيت</span>
-            </div>
+          <button type="button" class="header-add-btn" id="btn-header-add" aria-label="عملية جديدة" title="عملية جديدة">
+            <svg class="ico" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            <span>عملية جديدة</span>
           </button>
         </div>
+
+        <button type="button" class="header-home-btn" id="header-home-btn" aria-label="العودة للرئيسية وتحديث التطبيق">
+          <h1 class="brand-title" id="header-title">المحاسب العقاري</h1>
+          <div class="brand-sub header-status-sub">
+            <span class="sync-dot" id="sync-dot"></span>
+            <span id="header-role-status">متصل بالشيت</span>
+          </div>
+        </button>
+
         <div class="header-actions">
-          <button type="button" class="icon-btn" id="btn-sync" aria-label="تحديث ومزامنة البيانات" title="تحديث ومزامنة">
-            <svg class="ico" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
-          </button>
-          <button type="button" class="icon-btn" data-toggle-theme aria-label="تبديل الوضع الليلي والنهاري" title="الوضع الليلي / النهاري">
-            <svg class="ico" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-          </button>
-          <button type="button" class="icon-btn" id="btn-settings" aria-label="الإعدادات" title="الإعدادات">
-            <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <button type="button" class="drawer-menu-btn menu-btn" id="btn-open-drawer" aria-label="فتح القائمة" aria-controls="app-sidebar" aria-expanded="false">
+            <svg viewBox="0 0 32 24" aria-hidden="true">
+              <line x1="2" y1="4" x2="30" y2="4"/>
+              <line x1="2" y1="12" x2="30" y2="12"/>
+              <line x1="2" y1="20" x2="30" y2="20"/>
+            </svg>
           </button>
         </div>
       </div>
@@ -197,20 +203,6 @@
       <!-- 1. الرئيسية -->
       <section id="view-dashboard" class="view-section" aria-label="لوحة التحكم الرئيسية">
         <div class="kpi-grid" id="dashboard-kpis"></div>
-
-        <div class="card">
-          <div class="card-header">
-            <h2 class="card-title">تسجيل سريع</h2>
-          </div>
-          <div class="quick-grid" id="quick-actions">
-            <button type="button" class="quick-btn" data-quick-type="عمولات">+ عمولة</button>
-            <button type="button" class="quick-btn" data-quick-type="مصاريف">+ مصروف</button>
-            <button type="button" class="quick-btn" data-quick-type="اعلانات">+ إعلان</button>
-            <button type="button" class="quick-btn" data-quick-type="عمولات موظفين">+ عمولة موظف</button>
-            <button type="button" class="quick-btn" data-quick-type="سلف">+ سلفة</button>
-            <button type="button" class="quick-btn" data-quick-type="مسحوبات">+ مسحوبات</button>
-          </div>
-        </div>
 
         <div class="tx-section">
           <div class="tx-section-header">
@@ -603,11 +595,6 @@
         </div>
       </section>
     </main>
-
-    <!-- زر الإضافة السريع (للهاتف) -->
-    <button type="button" class="fab" id="fab-add" aria-label="إضافة حركة مالية جديدة" title="إضافة حركة">
-      <svg class="ico" style="width:24px;height:24px;stroke-width:2;" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-    </button>
     </div>
   </div>
 
