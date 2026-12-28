@@ -73,6 +73,7 @@
     pendingDeleteRow: null,
     mediaItems: [], // حتى 10 مرفقات: { kind: 'existing', url } أو { kind: 'new', name, mimeType, dataUrl, base64 }
     ledgerLimit: 40,
+    ledgerPeriod: 'all',
     charts: {}
   };
 
@@ -725,6 +726,10 @@
           <span class="kpi-label">المتبقي لأبواسلام</span>
           <span class="kpi-value ${pBClass}">${Engine.formatMoney(a.partnerB.remaining)}</span>
           <div class="kpi-meta"><span>مسحوبات ابواسلام: <strong class="${a.partnerB.withdrawals > 0 ? 'neg-text' : ''}">${Engine.formatMoney(a.partnerB.withdrawals)}</strong></span></div>
+          <div class="kpi-actions">
+            <button type="button" class="btn-sm primary" data-export-partner-b="pdf">كشف PDF</button>
+            <button type="button" class="btn-sm whatsapp" data-export-partner-b="wa">واتساب</button>
+          </div>
         </div>
         <div class="kpi-card">
           <span class="kpi-label">باقي السلف القائمة</span>
@@ -742,16 +747,48 @@
   }
 
   /* ===================== 2. السجل ===================== */
+  function parseTxDate(dateStr) {
+    const s = normalizeDigits(String(dateStr || '')).trim();
+    if (!s) return null;
+    // DD-MM-YYYY or DD/MM/YYYY (مع أو بدون وقت)
+    const m1 = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})/);
+    if (m1) return new Date(Number(m1[3]), Number(m1[2]) - 1, Number(m1[1]));
+    // YYYY-MM-DD
+    const m2 = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+    if (m2) return new Date(Number(m2[1]), Number(m2[2]) - 1, Number(m2[3]));
+    return null;
+  }
+
   function renderLedger() {
     const q = ($('#filter-search').value || '').trim().toLowerCase();
     const fType = $('#filter-type').value;
     const fEmp = $('#filter-employee').value;
     const fPartner = $('#filter-partner').value;
+    const period = state.ledgerPeriod || 'all';
+
+    const now = new Date();
+    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const weekStart = new Date(todayStart.getTime() - 6 * 86400000);
+    const fromVal = ($('#filter-date-from') && $('#filter-date-from').value) || '';
+    const toVal = ($('#filter-date-to') && $('#filter-date-to').value) || '';
+    const customFrom = fromVal ? parseTxDate(fromVal) : null;
+    const customTo = toVal ? parseTxDate(toVal) : null;
 
     const filtered = [...state.transactions].reverse().filter((tx) => {
       if (fType && tx.type !== fType) return false;
       if (fEmp && tx.employee !== fEmp) return false;
       if (fPartner && tx.partner !== fPartner) return false;
+      if (period !== 'all') {
+        const d = parseTxDate(tx.date);
+        if (!d) return false;
+        if (period === 'today' && d.getTime() !== todayStart.getTime()) return false;
+        if (period === 'week' && (d < weekStart || d > todayStart)) return false;
+        if (period === 'month' && (d.getFullYear() !== now.getFullYear() || d.getMonth() !== now.getMonth())) return false;
+        if (period === 'custom') {
+          if (customFrom && d < customFrom) return false;
+          if (customTo && d > customTo) return false;
+        }
+      }
       if (q) {
         const hay = `${tx.description} ${tx.date} ${tx.employee} ${tx.type}`.toLowerCase();
         if (!hay.includes(q)) return false;
@@ -1954,6 +1991,23 @@
     ['#filter-type', '#filter-employee', '#filter-partner'].forEach((sel) => {
       $(sel).addEventListener('change', () => { state.ledgerLimit = 40; renderLedger(); });
     });
+    const periodChipsEl = $('#filter-period-chips');
+    const customDatesRow = $('#filter-custom-dates');
+    if (periodChipsEl) {
+      periodChipsEl.addEventListener('click', (e) => {
+        const chip = e.target.closest('[data-period]');
+        if (!chip) return;
+        state.ledgerPeriod = chip.dataset.period || 'all';
+        $$('#filter-period-chips .period-chip').forEach((c) => c.classList.toggle('active', c === chip));
+        if (customDatesRow) customDatesRow.hidden = state.ledgerPeriod !== 'custom';
+        state.ledgerLimit = 40;
+        renderLedger();
+      });
+    }
+    ['#filter-date-from', '#filter-date-to'].forEach((sel) => {
+      const el = $(sel);
+      if (el) el.addEventListener('change', () => { state.ledgerLimit = 40; renderLedger(); });
+    });
     const loadMoreBtn = $('#btn-ledger-load-more');
     if (loadMoreBtn) {
       loadMoreBtn.addEventListener('click', () => {
@@ -2404,6 +2458,9 @@
 
       const waEmp = e.target.closest('[data-wa-emp]');
       if (waEmp) { exportEmployeeStatement(waEmp.dataset.waEmp, 'wa'); return; }
+
+      const expPartnerB = e.target.closest('[data-export-partner-b]');
+      if (expPartnerB) { exportPartnerStatement('B', expPartnerB.dataset.exportPartnerB); return; }
     });
 
     // تأكيد الحذف (حذف فوري بصرياً + حذف الحركتين المترابطتين معاً تلقائياً)
@@ -2534,6 +2591,57 @@
     const waA = $('#btn-wa-partner-a');
     if (printA) printA.addEventListener('click', () => exportPartnerStatement('A', 'pdf'));
     if (waA) waA.addEventListener('click', () => exportPartnerStatement('A', 'wa'));
+
+    // زر تحميل نسخة احتياطية Excel (CSV) من الإعدادات
+    const exportCsvBtn = $('#btn-export-csv');
+    if (exportCsvBtn) {
+      exportCsvBtn.addEventListener('click', () => {
+        if (!state.transactions || !state.transactions.length) {
+          showToast('لا توجد حركات لتصديرها حالياً', 'error');
+          return;
+        }
+        const canA = Boolean(state.permissions.canViewPartnerA);
+        const canRep = Boolean(state.permissions.canViewReports);
+        const headers = ['رقم الصف', 'التاريخ', 'البيان', 'الموظف', 'الشريك', 'نسبة ابوادم %', 'المبلغ', 'النوع', 'التوجيه'];
+        if (canA) headers.push('نصيب ابوادم');
+        if (canRep) {
+          headers.push('نصيب ابواسلام', 'المتبقي لأبواسلام');
+        }
+        const csvCell = (val) => `"${String(val == null ? '' : val).replace(/"/g, '""')}"`;
+        const rows = [headers.map(csvCell).join(',')];
+        state.transactions.forEach((t) => {
+          const pctA = Math.round((Number(t.partnerAPct) || 0) * 10000) / 100;
+          const cols = [
+            t.rowNumber,
+            t.date,
+            t.description,
+            t.employee || '',
+            partnerDisplayName(t.partner),
+            pctA + '%',
+            Number(t.amount || 0).toFixed(2),
+            t.type,
+            t.drCr
+          ];
+          if (canA) cols.push(Number(t.shareA || 0).toFixed(2));
+          if (canRep) {
+            cols.push(Number(t.shareB || 0).toFixed(2), Number(t.balanceB || 0).toFixed(2));
+          }
+          rows.push(cols.map(csvCell).join(','));
+        });
+        const now = new Date();
+        const stamp = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        const blob = new Blob(['\uFEFF' + rows.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `نسخة_احتياطية_المحاسب_العقاري_${stamp}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast(`تم تحميل النسخة الاحتياطية (${state.transactions.length} حركة)`, 'success');
+      });
+    }
   }
 
   /* ===================== التثبيت كتطبيق (PWA Install) ===================== */

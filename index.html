@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://lh3.googleusercontent.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./styles.css?v=80">
+  <link rel="stylesheet" href="./styles.css?v=81">
   <script>
     (function(){
       var t = localStorage.getItem('bs_theme_v1');
@@ -237,6 +237,18 @@
               </select>
             </form>
           </search>
+          <div id="filter-period-chips" class="period-chips" role="group" aria-label="تصفية حسب الفترة">
+            <button type="button" class="period-chip active" data-period="all">الكل</button>
+            <button type="button" class="period-chip" data-period="today">اليوم</button>
+            <button type="button" class="period-chip" data-period="week">آخر 7 أيام</button>
+            <button type="button" class="period-chip" data-period="month">هذا الشهر</button>
+            <button type="button" class="period-chip" data-period="custom">فترة مخصصة</button>
+          </div>
+          <div id="filter-custom-dates" class="date-range-row" hidden>
+            <input type="date" id="filter-date-from" aria-label="من تاريخ">
+            <span class="date-range-sep">إلى</span>
+            <input type="date" id="filter-date-to" aria-label="إلى تاريخ">
+          </div>
           <div id="ledger-summary-bar" class="ledger-summary-bar" style="margin-block-end:0;"></div>
         </div>
         <div class="tx-section">
@@ -563,6 +575,16 @@
 
           <hr style="border:none;border-top:1px solid var(--border);margin:18px 0;">
 
+          <div id="settings-backup-section" style="margin-bottom:18px;">
+            <h2 style="font-size:0.94rem;color:var(--text);margin:0 0 6px;">النسخ الاحتياطي</h2>
+            <p style="font-size:0.8rem;color:var(--text-muted);margin:0 0 10px;">
+              حمّل نسخة كاملة من جميع الحركات المالية على جهازك كملف Excel (CSV) بضغطة واحدة.
+            </p>
+            <button type="button" class="btn btn-secondary" id="btn-export-csv">
+              تحميل نسخة احتياطية Excel (CSV)
+            </button>
+          </div>
+
           <div id="admin-users-section" hidden>
             <h2 style="font-size:0.94rem;color:var(--text);margin:0 0 10px;">إدارة حسابات الدخول (الهاتف وكلمة المرور)</h2>
             <div id="users-list" style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px;"></div>
@@ -686,8 +708,8 @@
   <!-- حاوية طباعة PDF لكشوف الحسابات -->
   <section id="print-statement" aria-hidden="true"></section>
 
-  <script src="./accounting.js?v=80"></script>
-  <script src="./demo-data.js?v=80"></script>
-  <script src="./app.js?v=80"></script>
+  <script src="./accounting.js?v=81"></script>
+  <script src="./demo-data.js?v=81"></script>
+  <script src="./app.js?v=81"></script>
 </body>
 </html>
