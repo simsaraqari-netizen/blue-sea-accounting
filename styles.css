@@ -1779,6 +1779,7 @@ select.type-outflow {
   opacity: 0.55;
 }
 #view-tx-form .pct-summary-bar,
+#view-tx-form .tx-smart-bar,
 #view-tx-form .split-preview,
 #view-tx-form .auto-title-bar,
 #view-tx-form .media-dropzone,
@@ -1786,6 +1787,61 @@ select.type-outflow {
 #view-tx-form .pct-editor-wrap {
   background: transparent;
   border-color: var(--border);
+}
+
+.tx-smart-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+.tx-dir-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.73rem;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+  background: var(--surface-subtle);
+  color: var(--text-secondary);
+}
+.tx-dir-pill.inflow {
+  background: var(--success-soft);
+  color: var(--success);
+}
+.tx-dir-pill.outflow {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.tx-smart-shares {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  flex-wrap: wrap;
+  font-variant-numeric: tabular-nums;
+}
+.tx-smart-shares strong {
+  font-weight: 700;
+  direction: ltr;
+  display: inline-block;
+}
+.tx-smart-bar .btn-sm {
+  flex-shrink: 0;
+  min-height: 28px;
+  padding: 2px 9px;
+  font-size: 0.73rem;
 }
 #view-tx-form .radio-pill label {
   background: transparent;

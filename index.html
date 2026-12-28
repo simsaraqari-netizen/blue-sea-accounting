@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://lh3.googleusercontent.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./styles.css?v=81">
+  <link rel="stylesheet" href="./styles.css?v=82">
   <script>
     (function(){
       var t = localStorage.getItem('bs_theme_v1');
@@ -336,6 +336,7 @@
           </div>
           <form id="tx-form" class="tx-full-form" novalidate>
             <input type="hidden" id="tx-row-number" name="rowNumber">
+            <input type="hidden" id="tx-date" name="date">
 
             <div class="form-group">
               <label for="tx-amount" class="visually-hidden">المبلغ</label>
@@ -390,16 +391,6 @@
               <textarea id="tx-description" name="description" class="auto-grow-textarea" rows="1" placeholder="البيان / التفاصيل (اختياري — مثال: شقة الجابرية)"></textarea>
             </div>
 
-            <div id="tx-auto-title-bar" class="auto-title-bar" hidden>
-              <span>عنوان الحركة التلقائي:</span>
-              <strong id="tx-auto-title-preview"></strong>
-            </div>
-
-            <div class="form-group">
-              <label for="tx-date" class="visually-hidden">التاريخ والوقت</label>
-              <input type="text" id="tx-date" name="date" dir="ltr" placeholder="التاريخ والوقت (dd-MM-yyyy HH:mm)">
-            </div>
-
             <div class="tx-divider"></div>
 
             <fieldset class="radio-group">
@@ -421,8 +412,13 @@
             </fieldset>
 
             <div class="form-group">
-              <div class="pct-summary-bar">
-                <span id="tx-pct-summary-text">النسبة: <strong>25% ابوادم / 75% ابواسلام</strong></span>
+              <div class="tx-smart-bar" id="tx-live-preview" aria-live="polite">
+                <span class="tx-dir-pill" id="prev-drcr">+ وارد</span>
+                <span class="tx-smart-shares">
+                  <span>ابوادم <strong id="prev-share-a">0.00</strong></span>
+                  <span class="tx-sep">•</span>
+                  <span>ابواسلام <strong id="prev-share-b">0.00</strong></span>
+                </span>
                 <button type="button" class="btn-sm" id="btn-toggle-custom-pct" aria-expanded="false">تغيير النسبة</button>
               </div>
               <div id="tx-pct-editor-wrap" class="pct-editor-wrap" hidden>
@@ -479,14 +475,6 @@
                   <small id="tx-media-counter">(0 / 10)</small>
                 </button>
                 <div id="tx-media-grid" class="media-preview-grid" hidden></div>
-              </div>
-            </div>
-
-            <div class="form-group">
-              <div class="split-preview" id="tx-live-preview" aria-live="polite" style="margin-block-end:0;">
-                <div>التوجيه<strong id="prev-drcr">مدين (+)</strong></div>
-                <div><span id="prev-label-a">نصيب ابوادم (25%)</span><strong id="prev-share-a">0.00</strong></div>
-                <div><span id="prev-label-b">نصيب ابواسلام (75%)</span><strong id="prev-share-b">0.00</strong></div>
               </div>
             </div>
 
@@ -708,8 +696,8 @@
   <!-- حاوية طباعة PDF لكشوف الحسابات -->
   <section id="print-statement" aria-hidden="true"></section>
 
-  <script src="./accounting.js?v=81"></script>
-  <script src="./demo-data.js?v=81"></script>
-  <script src="./app.js?v=81"></script>
+  <script src="./accounting.js?v=82"></script>
+  <script src="./demo-data.js?v=82"></script>
+  <script src="./app.js?v=82"></script>
 </body>
 </html>

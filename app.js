@@ -1468,28 +1468,31 @@
 
     const pctA = pctADisp / 100;
     const pctBDisp = roundPct(100 - pctADisp);
-    const lblA = $('#prev-label-a');
-    const lblB = $('#prev-label-b');
-    if (lblA) lblA.textContent = `نصيب ابوادم (${pctADisp}%)`;
-    if (lblB) lblB.textContent = `نصيب ابواسلام (${pctBDisp}%)`;
-    const pctSummaryEl = $('#tx-pct-summary-text');
-    if (pctSummaryEl) {
-      if (pctADisp >= 100) pctSummaryEl.innerHTML = 'النسبة: <strong>100% ابوادم</strong>';
-      else if (pctADisp <= 0) pctSummaryEl.innerHTML = 'النسبة: <strong>100% ابواسلام</strong>';
-      else pctSummaryEl.innerHTML = `النسبة: <strong>${pctADisp}% ابوادم / ${pctBDisp}% ابواسلام</strong>`;
+    const pctBtn = $('#btn-toggle-custom-pct');
+    const pctWrap = $('#tx-pct-editor-wrap');
+    if (pctBtn && (!pctWrap || pctWrap.hidden)) {
+      const isStd = pctADisp === 0 || pctADisp === 25 || pctADisp === 100;
+      pctBtn.textContent = isStd ? 'تغيير النسبة' : `${pctADisp}% / ${pctBDisp}%`;
     }
 
     const drCr = Engine.getDrCr(type);
     const drCrEl = $('#prev-drcr');
     const shareAEl = $('#prev-share-a');
     const shareBEl = $('#prev-share-b');
-    drCrEl.textContent = drCr === 'مدين' ? 'مدين (+ وارد)' : (drCr === 'دائن' ? 'دائن (- منصرف)' : 'تحت التسوية');
-    shareAEl.textContent = Engine.formatMoney(amount * pctA);
-    shareBEl.textContent = Engine.formatMoney(amount * (1 - pctA));
+    if (drCrEl) {
+      drCrEl.textContent = drCr === 'مدين' ? '+ وارد' : (drCr === 'دائن' ? '- منصرف' : 'تسوية');
+      drCrEl.classList.toggle('inflow', drCr === 'مدين');
+      drCrEl.classList.toggle('outflow', drCr === 'دائن');
+    }
     const prevColor = drCr === 'دائن' ? 'var(--danger)' : (drCr === 'مدين' ? 'var(--success)' : '');
-    drCrEl.style.color = prevColor;
-    shareAEl.style.color = prevColor;
-    shareBEl.style.color = prevColor;
+    if (shareAEl) {
+      shareAEl.textContent = Engine.formatMoney(amount * pctA);
+      shareAEl.style.color = prevColor;
+    }
+    if (shareBEl) {
+      shareBEl.textContent = Engine.formatMoney(amount * (1 - pctA));
+      shareBEl.style.color = prevColor;
+    }
 
     // تحديث خيار مصدر الدفع / وجهة التحصيل (يظهر عند الإضافة والتعديل للعمولات/الإيرادات/المصاريف)
     const sourceGroup = $('#tx-source-group');
@@ -1535,13 +1538,6 @@
     }
 
     updateTypeSelectColor();
-    const titleBar = $('#tx-auto-title-bar');
-    const titlePrev = $('#tx-auto-title-preview');
-    if (titleBar && titlePrev) {
-      const autoTitle = buildAutoTitle();
-      titlePrev.textContent = autoTitle;
-      titleBar.hidden = !autoTitle;
-    }
   }
 
   function applyDefaultSplitForType(type) {
@@ -1564,7 +1560,15 @@
     if (wrap) wrap.hidden = !open;
     if (btn) {
       btn.setAttribute('aria-expanded', open ? 'true' : 'false');
-      btn.textContent = open ? 'إخفاء النسبة' : 'تغيير النسبة';
+      if (open) {
+        btn.textContent = 'إخفاء';
+      } else {
+        const aVal = parseFloat(normalizeDigits($('#tx-custom-pct').value || ''));
+        const pctADisp = isNaN(aVal) ? 25 : Math.round(aVal * 100) / 100;
+        const pctBDisp = Math.round((100 - pctADisp) * 100) / 100;
+        const isStd = pctADisp === 0 || pctADisp === 25 || pctADisp === 100;
+        btn.textContent = isStd ? 'تغيير النسبة' : `${pctADisp}% / ${pctBDisp}%`;
+      }
     }
   }
 
