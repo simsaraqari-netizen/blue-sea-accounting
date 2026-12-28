@@ -101,6 +101,12 @@ function doPost(e) {
         }
         return jsonResponse(handleDeleteTransaction(body.rowNumber, user));
 
+      case 'deleteTransactions':
+        if (role !== 'super_admin' && role !== 'admin') {
+          return jsonResponse({ ok: false, error: 'حذف الحركات متاح للمدير فقط' });
+        }
+        return jsonResponse(handleDeleteTransactions(body.rowNumbers, user));
+
       case 'addEmployee':
         if (role === 'staff') {
           return jsonResponse({ ok: false, error: 'إضافة موظف جديد متاحة للمدير أو الشريك فقط' });
@@ -468,8 +474,20 @@ function handleUpdateTransaction(rowNumber, data, user) {
  * ============================================================================ */
 
 function handleDeleteTransaction(rowNumber, user) {
-  const row = Number(rowNumber);
-  if (!row || row < CONFIG.DATA_START_ROW) {
+  return handleDeleteTransactions([rowNumber], user);
+}
+
+function handleDeleteTransactions(rowNumbers, user) {
+  if (!Array.isArray(rowNumbers) || rowNumbers.length === 0) {
+    return { ok: false, error: 'رقم الصف غير صالح للحذف' };
+  }
+  // ترتيب تنازلي لحذف الصف الأكبر أولاً حتى لا تتغير أرقام الصفوف الأصغر
+  const rows = rowNumbers
+    .map(function(n) { return Number(n); })
+    .filter(function(n) { return n >= CONFIG.DATA_START_ROW; })
+    .sort(function(a, b) { return b - a; });
+
+  if (rows.length === 0) {
     return { ok: false, error: 'رقم الصف غير صالح للحذف' };
   }
 
@@ -478,30 +496,31 @@ function handleDeleteTransaction(rowNumber, user) {
   try {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const sheet = ss.getSheetByName(CONFIG.MAIN_SHEET);
-    const lastRow = sheet.getLastRow();
-    if (row > lastRow) {
-      return { ok: false, error: 'الصف غير موجود في الشيت' };
+    let lowestDeleted = Infinity;
+
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
+      if (i > 0 && r === rows[i - 1]) continue;
+      if (r <= sheet.getLastRow()) {
+        sheet.deleteRow(r);
+        if (r < lowestDeleted) lowestDeleted = r;
+      }
     }
 
-    sheet.deleteRow(row);
-
-    // إعادة بناء معادلات ARRAYFORMULA إذا تم حذف الصف 4
-    if (row === CONFIG.DATA_START_ROW) {
+    if (lowestDeleted === CONFIG.DATA_START_ROW) {
       sheet.getRange('J4').setFormula('=ARRAYFORMULA(IF(A4:A="", "", F4:F * E4:E))');
       sheet.getRange('K4').setFormula('=ARRAYFORMULA(IF(A4:A="", "", F4:F * (1 - E4:E)))');
     }
 
-    // إصلاح معادلة الصندوق (I) والمتبقي لابواسلام (L) في الصف الذي حلّ مكان المحذوف
-    const repairRow = row;
-    if (repairRow <= sheet.getMaxRows()) {
-      ensureRowFormulas(sheet, repairRow, false, true);
+    if (lowestDeleted !== Infinity && lowestDeleted <= sheet.getMaxRows()) {
+      ensureRowFormulas(sheet, lowestDeleted, false, true);
     }
 
     SpreadsheetApp.flush();
     return {
       ok: true,
       state: user ? handleGetAll(user) : undefined,
-      message: 'تم حذف الحركة وتحديث الأرصدة التراكمية بنجاح'
+      message: rows.length > 1 ? 'تم حذف الحركتين المترابطتين وتحديث الأرصدة بنجاح' : 'تم حذف الحركة وتحديث الأرصدة التراكمية بنجاح'
     };
   } finally {
     lock.releaseLock();

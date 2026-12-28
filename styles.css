@@ -428,7 +428,7 @@ body {
 /* ==================== Main Content ==================== */
 .app-main {
   width: 100%;
-  padding: 14px 14px 72px;
+  padding: 12px 6px 72px;
 }
 @media (min-width: 768px) {
   .app-main { padding: 18px 22px 32px; }
@@ -1519,6 +1519,26 @@ select.type-outflow {
 }
 .inline-add-row > :first-child {
   flex: 1;
+}
+
+.tx-link-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--brand-accent);
+  background: var(--brand-soft);
+  padding: 2px 8px;
+  border-radius: 999px;
+  margin-bottom: 4px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tx-item.tx-card-mirror {
+  border-inline-start: 3px solid var(--brand-border);
 }
 
 .num.neg, .neg-text { color: var(--danger) !important; font-weight: 700; }

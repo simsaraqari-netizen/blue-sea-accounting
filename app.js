@@ -433,6 +433,7 @@
     Engine.registerCustomTypes(state.customCatalog.types);
     state.rawTransactions = res.transactions || [];
     state.transactions = Engine.enrichTransactions(state.rawTransactions, state.openingBalance);
+    state.linkedMap = buildLinkedMap(state.transactions);
     state.analytics = Engine.computeAnalytics(state.transactions, state.employees);
 
     applyPermissionsUI();
@@ -885,6 +886,55 @@
     dialog.showModal();
   }
 
+  const MIRROR_PREFIX_RE = /^(سداد من حساب (?:ابوادم|ابواسلام)|تحصيل إلى حساب (?:ابوادم|ابواسلام))\s*—\s*(.+)$/;
+
+  function buildLinkedMap(txs) {
+    const map = {};
+    const list = Array.isArray(txs) ? txs : [];
+    const used = new Set();
+    for (let i = 0; i < list.length; i++) {
+      const mTx = list[i];
+      const match = String(mTx.description || '').trim().match(MIRROR_PREFIX_RE);
+      if (!match) continue;
+      const prefixLabel = match[1].trim();
+      const origDesc = match[2].trim();
+      let origin = list.find((o) =>
+        o.rowNumber !== mTx.rowNumber &&
+        !used.has(o.rowNumber) &&
+        String(o.date || '').trim() === String(mTx.date || '').trim() &&
+        String(o.description || '').trim() === origDesc &&
+        Math.abs(Number(o.amount) - Number(mTx.amount)) < 0.001
+      );
+      if (!origin) {
+        origin = list.find((o) =>
+          o.rowNumber !== mTx.rowNumber &&
+          !used.has(o.rowNumber) &&
+          String(o.date || '').trim() === String(mTx.date || '').trim() &&
+          String(o.description || '').trim() === origDesc
+        );
+      }
+      if (origin) {
+        used.add(mTx.rowNumber);
+        used.add(origin.rowNumber);
+        map[mTx.rowNumber] = {
+          linkedRow: origin.rowNumber,
+          role: 'mirror',
+          prefix: prefixLabel,
+          otherDesc: origin.description,
+          label: `↳ منبثق تلقائياً من: ${origin.description}`
+        };
+        map[origin.rowNumber] = {
+          linkedRow: mTx.rowNumber,
+          role: 'origin',
+          prefix: prefixLabel,
+          otherDesc: mTx.description,
+          label: `🔗 مرتبط بـ: ${prefixLabel}`
+        };
+      }
+    }
+    return map;
+  }
+
   function renderTxCard(tx) {
     const isIn = tx.drCr === 'مدين';
     const isOut = tx.drCr === 'دائن';
@@ -924,8 +974,12 @@
     if (tx.isCustomPct) metaParts.push(`<span class="badge badge-warn">نسبة مخصصة</span>`);
     if (tx.hasDrCrMismatch) metaParts.push(`<span class="badge badge-warn">تعارض دائن/مدين</span>`);
 
+    const linkInfo = (state.linkedMap && state.linkedMap[tx.rowNumber]) || null;
+    const cardCls = `tx-item${linkInfo && linkInfo.role === 'mirror' ? ' tx-card-mirror' : ''}`;
+
     return `
-      <article class="tx-item">
+      <article class="${cardCls}">
+        ${linkInfo ? `<div class="tx-link-bar" title="${esc(linkInfo.label)}">${esc(linkInfo.label)}</div>` : ''}
         <div class="tx-upper">
           ${tx.attachmentUrl ? renderAttachmentSquare(tx.attachmentUrl, tx.description) : ''}
           <div class="tx-upper-info">
@@ -2103,6 +2157,38 @@
           customPartnerAPct: pPct
         } : null;
 
+        // التحقق مما إذا كانت الحركة المعدّلة مرتبطة بحركة أخرى لتحديثها تلقائياً معها
+        const existingLink = rowNumber && state.linkedMap ? state.linkedMap[Number(rowNumber)] : null;
+        const linkedPeerTx = existingLink ? state.transactions.find((t) => t.rowNumber === existingLink.linkedRow) : null;
+        const linkedPeerUpdate = (rowNumber && linkedPeerTx && !mirrorData) ? (() => {
+          if (existingLink.role === 'origin') {
+            return {
+              rowNumber: linkedPeerTx.rowNumber,
+              data: {
+                amount,
+                description: `${existingLink.prefix} — ${description}`,
+                type: linkedPeerTx.type,
+                employee: linkedPeerTx.employee || '',
+                date,
+                partner: linkedPeerTx.partner,
+                customPartnerAPct: linkedPeerTx.partnerAPct
+              }
+            };
+          }
+          return {
+            rowNumber: linkedPeerTx.rowNumber,
+            data: {
+              amount,
+              description: linkedPeerTx.description,
+              type: linkedPeerTx.type,
+              employee: linkedPeerTx.employee || '',
+              date,
+              partner: linkedPeerTx.partner,
+              customPartnerAPct: linkedPeerTx.partnerAPct
+            }
+          };
+        })() : null;
+
         // تحديث فوري للواجهة (Optimistic UI) عند عدم وجود مرفقات جديدة قيد الرفع
         const useOptimistic = newMedia.length === 0;
         const prevRaw = useOptimistic ? state.rawTransactions.slice() : null;
@@ -2127,9 +2213,15 @@
           });
 
           if (rowNumber) {
-            state.rawTransactions = state.rawTransactions.map((t) =>
-              t.rowNumber === Number(rowNumber) ? { ...t, ...makeLocalTx({ ...data, customPartnerAPct: effPct }, Number(rowNumber)), createdBy: t.createdBy || ownerPh } : t
-            );
+            state.rawTransactions = state.rawTransactions.map((t) => {
+              if (t.rowNumber === Number(rowNumber)) {
+                return { ...t, ...makeLocalTx({ ...data, customPartnerAPct: effPct }, Number(rowNumber)), createdBy: t.createdBy || ownerPh };
+              }
+              if (linkedPeerUpdate && t.rowNumber === linkedPeerUpdate.rowNumber) {
+                return { ...t, ...makeLocalTx(linkedPeerUpdate.data, linkedPeerUpdate.rowNumber), attachmentUrl: t.attachmentUrl || '', createdBy: t.createdBy || ownerPh };
+              }
+              return t;
+            });
             if (mirrorData) state.rawTransactions.push(makeLocalTx(mirrorData, nextMaxRow));
           } else if (mirrorData) {
             const pair = isOutflowSrc ? [mirrorData, { ...data, customPartnerAPct: effPct }] : [{ ...data, customPartnerAPct: effPct }, mirrorData];
@@ -2139,19 +2231,28 @@
             state.rawTransactions.push(makeLocalTx({ ...data, customPartnerAPct: effPct }, nextMaxRow));
           }
           state.transactions = Engine.enrichTransactions(state.rawTransactions, state.openingBalance);
+          state.linkedMap = buildLinkedMap(state.transactions);
           state.analytics = Engine.computeAnalytics(state.transactions, state.employees);
           renderAllViews();
           switchView(state.previousView || 'dashboard');
           btn.disabled = false;
           btn.textContent = 'حفظ ومزامنة مع الشيت';
           if (syncBtn) syncBtn.classList.add('spinning');
-          showToast(rowNumber ? 'تم التعديل، جارٍ المزامنة مع الشيت...' : 'تم الحفظ، جارٍ المزامنة مع الشيت...', 'success');
+          showToast(
+            rowNumber
+              ? (linkedPeerUpdate ? 'تم تعديل الحركتين المترابطتين، جارٍ المزامنة...' : 'تم التعديل، جارٍ المزامنة مع الشيت...')
+              : 'تم الحفظ، جارٍ المزامنة مع الشيت...',
+            'success'
+          );
         }
 
         const runServerSync = async () => {
           let serverRes = null;
           if (rowNumber) {
             serverRes = await apiCall('updateTransaction', { rowNumber: Number(rowNumber), data });
+            if (linkedPeerUpdate) {
+              serverRes = await apiCall('updateTransaction', { rowNumber: linkedPeerUpdate.rowNumber, data: linkedPeerUpdate.data });
+            }
             if (mirrorData) {
               serverRes = await apiCall('addTransaction', { data: mirrorData });
             }
@@ -2235,8 +2336,15 @@
 
       const delBtn = e.target.closest('[data-delete-row]');
       if (delBtn) {
-        state.pendingDeleteRow = Number(delBtn.dataset.deleteRow);
-        $('#delete-dialog-msg').textContent = `هل أنت متأكد من حذف الحركة في الصف رقم (${state.pendingDeleteRow}) نهائياً من الشيت؟`;
+        const rowNum = Number(delBtn.dataset.deleteRow);
+        const link = state.linkedMap && state.linkedMap[rowNum];
+        state.pendingDeleteRows = link ? [rowNum, link.linkedRow] : [rowNum];
+        state.pendingDeleteRow = rowNum;
+        if (link) {
+          $('#delete-dialog-msg').textContent = `هذه الحركة مرتبطة بحركة أخرى («${link.otherDesc}» — صف ${link.linkedRow}). سيتم حذف الحركتين المترابطتين معاً تلقائياً للحفاظ على دقة الحسابات. هل أنت متأكد؟`;
+        } else {
+          $('#delete-dialog-msg').textContent = `هل أنت متأكد من حذف الحركة في الصف رقم (${rowNum}) نهائياً من الشيت؟`;
+        }
         $('#delete-dialog').showModal();
         return;
       }
@@ -2251,29 +2359,53 @@
       if (waEmp) { exportEmployeeStatement(waEmp.dataset.waEmp, 'wa'); return; }
     });
 
-    // تأكيد الحذف (حذف فوري بصرياً + مزامنة في طلب واحد بدون انتظار مزدوج)
+    // تأكيد الحذف (حذف فوري بصرياً + حذف الحركتين المترابطتين معاً تلقائياً)
     $('#delete-dialog').addEventListener('close', async () => {
       const dialog = $('#delete-dialog');
       const val = dialog.returnValue;
       dialog.returnValue = '';
-      const rowToDelete = state.pendingDeleteRow;
+      const rowsToDelete = (Array.isArray(state.pendingDeleteRows) && state.pendingDeleteRows.length)
+        ? [...new Set(state.pendingDeleteRows.map(Number).filter(Boolean))].sort((a, b) => b - a)
+        : (state.pendingDeleteRow ? [Number(state.pendingDeleteRow)] : []);
       state.pendingDeleteRow = null;
-      if (val === 'confirm' && rowToDelete) {
+      state.pendingDeleteRows = null;
+
+      if (val === 'confirm' && rowsToDelete.length) {
         const prevRaw = state.rawTransactions.slice();
-        // تحديث فوري للواجهة (Optimistic UI)
-        state.rawTransactions = state.rawTransactions.filter((t) => t.rowNumber !== rowToDelete);
+        const delSet = new Set(rowsToDelete);
+        state.rawTransactions = state.rawTransactions.filter((t) => !delSet.has(Number(t.rowNumber)));
         state.transactions = Engine.enrichTransactions(state.rawTransactions, state.openingBalance);
+        state.linkedMap = buildLinkedMap(state.transactions);
         state.analytics = Engine.computeAnalytics(state.transactions, state.employees);
         renderAllViews();
-        showToast('تم حذف الحركة، جارٍ المزامنة مع الشيت...', 'success');
+        const isPair = rowsToDelete.length > 1;
+        showToast(isPair ? 'تم حذف الحركتين المترابطتين، جارٍ المزامنة...' : 'تم حذف الحركة، جارٍ المزامنة مع الشيت...', 'success');
 
         try {
-          const res = await apiCall('deleteTransaction', { rowNumber: rowToDelete });
+          let res = null;
+          if (isPair && isLiveMode()) {
+            try {
+              res = await apiCall('deleteTransactions', { rowNumbers: rowsToDelete });
+            } catch (batchErr) {
+              if (String(batchErr && batchErr.message).includes('أمر غير معروف')) {
+                for (const r of rowsToDelete) {
+                  res = await apiCall('deleteTransaction', { rowNumber: r });
+                }
+              } else {
+                throw batchErr;
+              }
+            }
+          } else {
+            for (const r of rowsToDelete) {
+              res = await apiCall('deleteTransaction', { rowNumber: r });
+            }
+          }
           await applyServerStateOrSync(res);
-          showToast('تم حذف الحركة وتحديث الشيت بنجاح', 'success');
+          showToast(isPair ? 'تم حذف الحركتين المترابطتين وتحديث الشيت بنجاح' : 'تم حذف الحركة وتحديث الشيت بنجاح', 'success');
         } catch (err) {
           state.rawTransactions = prevRaw;
           state.transactions = Engine.enrichTransactions(state.rawTransactions, state.openingBalance);
+          state.linkedMap = buildLinkedMap(state.transactions);
           state.analytics = Engine.computeAnalytics(state.transactions, state.employees);
           renderAllViews();
           showToast(err.message || 'تعذر الحذف', 'error');
