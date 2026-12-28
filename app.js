@@ -1000,7 +1000,8 @@
     if (tx.hasDrCrMismatch) metaParts.push(`<span class="badge badge-warn">تعارض دائن/مدين</span>`);
 
     const linkInfo = (state.linkedMap && state.linkedMap[tx.rowNumber]) || null;
-    const cardCls = `tx-item${linkInfo && linkInfo.role === 'mirror' ? ' tx-card-mirror' : ''}`;
+    const isMirror = Boolean(linkInfo && linkInfo.role === 'mirror');
+    const cardCls = `tx-item${isMirror ? ' tx-card-mirror' : ''}`;
 
     return `
       <article class="${cardCls}">
@@ -1024,8 +1025,8 @@
         <div class="tx-footer">
           <span>${esc(tx.date)}</span>
           <div class="tx-actions">
-            ${canEditTx(tx) ? `<button type="button" class="tx-ico-btn" data-edit-row="${tx.rowNumber}" aria-label="تعديل" title="تعديل">${EDIT_ICO}</button>` : ''}
-            ${state.permissions.canDelete ? `<button type="button" class="tx-ico-btn danger" data-delete-row="${tx.rowNumber}" aria-label="حذف" title="حذف">${DEL_ICO}</button>` : ''}
+            ${!isMirror && canEditTx(tx) ? `<button type="button" class="tx-ico-btn" data-edit-row="${tx.rowNumber}" aria-label="تعديل" title="تعديل">${EDIT_ICO}</button>` : ''}
+            ${!isMirror && state.permissions.canDelete ? `<button type="button" class="tx-ico-btn danger" data-delete-row="${tx.rowNumber}" aria-label="حذف" title="حذف">${DEL_ICO}</button>` : ''}
           </div>
         </div>
       </article>
