@@ -433,17 +433,17 @@
             <fieldset class="radio-group" id="tx-source-group">
               <legend id="tx-source-legend">مصدر الدفع (دُفع من)</legend>
               <div class="radio-pills">
-                <div class="radio-pill">
-                  <input type="radio" id="source-cashbox" name="fundingSource" value="cashbox" checked>
-                  <label for="source-cashbox">صندوق الشركة<small>الافتراضي</small></label>
+                <div class="radio-pill" id="source-none-pill" hidden>
+                  <input type="radio" id="source-cashbox" name="fundingSource" value="cashbox">
+                  <label for="source-cashbox">بدون قيد إضافي<small>تعديل فقط</small></label>
                 </div>
                 <div class="radio-pill">
-                  <input type="radio" id="source-partner-a" name="fundingSource" value="partner_a">
-                  <label for="source-partner-a">حساب ابوادم<small>سداد/تحصيل مباشر</small></label>
+                  <input type="radio" id="source-partner-a" name="fundingSource" value="partner_a" checked>
+                  <label for="source-partner-a">حساب ابوادم<small>سداد / تحصيل</small></label>
                 </div>
                 <div class="radio-pill">
                   <input type="radio" id="source-partner-b" name="fundingSource" value="partner_b">
-                  <label for="source-partner-b">حساب ابواسلام<small>سداد/تحصيل مباشر</small></label>
+                  <label for="source-partner-b">حساب ابواسلام<small>سداد / تحصيل</small></label>
                 </div>
               </div>
               <small id="tx-source-hint" style="display:block;margin-top:6px;color:var(--brand-accent);font-weight:600;" hidden></small>

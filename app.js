@@ -1306,6 +1306,8 @@
     if (sourceGroup) {
       const showSrc = isOutflowSrc || isInflowSrc;
       sourceGroup.hidden = !showSrc;
+      const nonePill = $('#source-none-pill');
+      if (nonePill) nonePill.hidden = !isEditMode;
       if (showSrc && sourceLegend) {
         sourceLegend.textContent = isOutflowSrc ? 'مصدر الدفع (دُفع من)' : 'وجهة التحصيل (دخل في)';
       }
@@ -1393,6 +1395,8 @@
       $('#tx-custom-pct').value = String(savedPct);
       const isStandardPct = savedPct === 0 || savedPct === 25 || savedPct === 100;
       setPctEditorOpen(!isStandardPct);
+      const srcNone = $('#source-cashbox');
+      if (srcNone) srcNone.checked = true;
       state.mediaItems = parseAttachmentUrls(tx.attachmentUrl).map((url) => ({ kind: 'existing', url }));
     } else {
       $('#tx-dialog-title').textContent = 'تسجيل حركة مالية جديدة';
@@ -1402,6 +1406,9 @@
       updateDetailSelect($('#tx-type').value);
       applyDefaultSplitForType($('#tx-type').value);
       setPctEditorOpen(false);
+      // الافتراضي: حساب المستخدم المسجّل حالياً (ابوادم أو ابواسلام) بدون صندوق الشركة
+      const defSrc = $(state.role === 'partner_b' ? '#source-partner-b' : '#source-partner-a');
+      if (defSrc) defSrc.checked = true;
     }
 
     renderMediaGrid();
