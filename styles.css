@@ -1674,21 +1674,32 @@ select.type-outflow {
   font-size: 0.66rem;
 }
 
-/* صفحة الإدخال والتعديل الكاملة البسيطة (بدون خلفيات متداخلة) */
+/* صفحة الإدخال والتعديل الكاملة البسيطة (عرض 100% بدون أي فراغ جانبي أو خلفيات متداخلة) */
 #view-tx-form > .card {
+  width: calc(100% + 12px);
+  max-width: none;
   background: var(--surface);
   border: none;
   border-radius: 0;
   box-shadow: none;
   margin: -12px -6px 0;
-  padding: 14px 16px 32px;
+  padding: 14px 14px 32px;
   min-height: calc(100dvh - 58px);
 }
 @media (min-width: 768px) {
   #view-tx-form > .card {
+    width: calc(100% + 44px);
     margin: -18px -22px 0;
     padding: 20px 28px 36px;
   }
+}
+#view-tx-form .tx-full-form {
+  width: 100%;
+  border: none;
+  border-radius: 0;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
 }
 #view-tx-form .tx-divider {
   margin: 10px 0;

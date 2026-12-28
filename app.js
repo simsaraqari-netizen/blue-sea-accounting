@@ -1584,7 +1584,7 @@
       state.previousView = state.activeView || 'dashboard';
     }
     switchView('tx-form');
-    $('#tx-amount').focus();
+    if (window.innerWidth >= 768) $('#tx-amount').focus();
   }
 
   /* ===================== التنقل والأحداث ===================== */
