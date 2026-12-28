@@ -1674,6 +1674,45 @@ select.type-outflow {
   font-size: 0.66rem;
 }
 
+/* صفحة الإدخال والتعديل الكاملة البسيطة (بدون خلفيات متداخلة) */
+#view-tx-form > .card {
+  background: var(--surface);
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  margin: -12px -6px 0;
+  padding: 14px 16px 32px;
+  min-height: calc(100dvh - 58px);
+}
+@media (min-width: 768px) {
+  #view-tx-form > .card {
+    margin: -18px -22px 0;
+    padding: 20px 28px 36px;
+  }
+}
+#view-tx-form .tx-divider {
+  margin: 10px 0;
+  opacity: 0.55;
+}
+#view-tx-form .pct-summary-bar,
+#view-tx-form .split-preview,
+#view-tx-form .auto-title-bar,
+#view-tx-form .media-dropzone,
+#view-tx-form .inline-add-box,
+#view-tx-form .pct-editor-wrap {
+  background: transparent;
+  border-color: var(--border);
+}
+#view-tx-form .radio-pill label {
+  background: transparent;
+}
+#view-tx-form .radio-pill input:checked + label {
+  background: var(--brand-soft);
+}
+#view-tx-form .form-group {
+  margin-bottom: 10px;
+}
+
 /* منع التكبير التلقائي (Auto-Zoom) والانزياح الأفقي على هواتف الآيفون والأندرويد */
 html, body {
   max-width: 100%;
