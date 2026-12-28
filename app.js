@@ -737,7 +737,7 @@
     // أحدث 6 حركات
     const recent = [...state.transactions].reverse().slice(0, 6);
     $('#recent-tx-list').innerHTML = recent.length
-      ? recent.map(renderTxCard).join('')
+      ? renderTxList(recent)
       : '<p style="color:var(--text-muted);text-align:center;">لا توجد حركات مسجلة بعد.</p>';
   }
 
@@ -773,7 +773,7 @@
     }
     const visible = filtered.slice(0, state.ledgerLimit);
     $('#ledger-tx-list').innerHTML = visible.length
-      ? visible.map(renderTxCard).join('')
+      ? renderTxList(visible)
       : '<p style="color:var(--text-muted);text-align:center;">لا توجد نتائج مطابقة للبحث.</p>';
 
     const moreWrap = $('#ledger-load-more-wrap');
@@ -935,6 +935,31 @@
     return map;
   }
 
+  function renderTxList(txs) {
+    const list = Array.isArray(txs) ? txs : [];
+    const byRow = new Map(list.map((t) => [t.rowNumber, t]));
+    const rendered = new Set();
+    const html = [];
+    for (let i = 0; i < list.length; i++) {
+      const tx = list[i];
+      if (rendered.has(tx.rowNumber)) continue;
+      const link = state.linkedMap && state.linkedMap[tx.rowNumber];
+      const peer = link && !rendered.has(link.linkedRow) ? byRow.get(link.linkedRow) : null;
+      if (peer) {
+        rendered.add(tx.rowNumber);
+        rendered.add(peer.rowNumber);
+        // نعرض الحركة الأصلية في الأعلى ثم القيد المتولد منها ملتصقاً أسفلها داخل إطار واحد
+        const first = link.role === 'origin' ? tx : peer;
+        const second = link.role === 'origin' ? peer : tx;
+        html.push(`<div class="tx-linked-group">${renderTxCard(first)}${renderTxCard(second)}</div>`);
+      } else {
+        rendered.add(tx.rowNumber);
+        html.push(renderTxCard(tx));
+      }
+    }
+    return html.join('');
+  }
+
   function renderTxCard(tx) {
     const isIn = tx.drCr === 'مدين';
     const isOut = tx.drCr === 'دائن';
@@ -979,7 +1004,6 @@
 
     return `
       <article class="${cardCls}">
-        ${linkInfo ? `<div class="tx-link-bar" title="${esc(linkInfo.label)}">${esc(linkInfo.label)}</div>` : ''}
         <div class="tx-upper">
           ${tx.attachmentUrl ? renderAttachmentSquare(tx.attachmentUrl, tx.description) : ''}
           <div class="tx-upper-info">
@@ -1239,8 +1263,8 @@
       .reverse();
 
     $('#partner-a-tx-list').innerHTML = pATxs.length
-      ? pATxs.map(renderTxCard).join('')
-      : '<p style="color:var(--text-muted);text-align:center;">لا توجد حركات للشريك أ.</p>';
+      ? renderTxList(pATxs)
+      : '<p style="color:var(--text-muted);text-align:center;">لا توجد حركات لأبوادم.</p>';
   }
 
   /* ===================== PDF & واتساب ===================== */

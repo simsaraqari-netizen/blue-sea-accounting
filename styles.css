@@ -1627,24 +1627,30 @@ select.type-outflow {
   flex: 1;
 }
 
-.tx-link-bar {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 0.72rem;
-  font-weight: 600;
-  color: var(--brand-accent);
-  background: var(--brand-soft);
-  padding: 2px 8px;
-  border-radius: 999px;
-  margin-bottom: 4px;
-  max-width: 100%;
+/* بطاقة مزدوجة متصلة بصرياً للحركات المترابطة (بدون نصوص إضافية) */
+.tx-linked-group {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-inline-start: 3px solid var(--brand-accent);
+  border-radius: var(--radius);
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
 }
-.tx-item.tx-card-mirror {
-  border-inline-start: 3px solid var(--brand-border);
+.tx-linked-group > .tx-item {
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  margin: 0;
+}
+.tx-linked-group > .tx-item + .tx-item {
+  border-top: 1px dashed var(--border-strong);
+}
+.tx-linked-group > .tx-item.tx-card-mirror {
+  background: var(--surface-subtle);
+  border-inline-start: none;
 }
 
 .num.neg, .neg-text { color: var(--danger) !important; font-weight: 700; }
