@@ -644,22 +644,22 @@ body {
 .ledger-summary-bar {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-  padding: 10px 12px;
-  margin-block-end: 12px;
+  gap: 6px;
+  padding: 7px 10px;
+  margin-block-end: 0;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--bg);
-  font-size: 0.78rem;
+  font-size: 0.72rem;
 }
 .ledger-summary-bar > div {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
 }
 .ledger-summary-bar span { color: var(--text-muted); }
 .ledger-summary-bar strong {
-  font-size: 0.94rem;
+  font-size: 0.86rem;
   font-variant-numeric: tabular-nums;
   direction: ltr;
   text-align: start;
@@ -964,13 +964,30 @@ body {
 .btn-sm.whatsapp { color: var(--success); border-color: transparent; background: var(--success-soft); }
 
 /* ==================== Search & Filters ==================== */
+#view-ledger > .card {
+  padding: 10px 12px;
+  margin-block-end: 10px;
+}
+#view-ledger > .card .card-header {
+  margin-block-end: 8px;
+}
 .search-bar {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 8px;
-  margin-block-end: 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-block-end: 8px;
 }
-.search-bar input[type="search"] { grid-column: span 2; }
+.search-bar input[type="search"] {
+  grid-column: 1 / -1;
+  min-height: 36px;
+  padding: 6px 10px;
+  font-size: 0.82rem;
+}
+.search-bar select {
+  min-height: 34px;
+  padding: 4px 6px;
+  font-size: 0.75rem;
+}
 @media (min-width: 720px) {
   .search-bar { grid-template-columns: 2fr 1fr 1fr 1fr; }
   .search-bar input[type="search"] { grid-column: auto; }
