@@ -1523,6 +1523,9 @@ select.type-outflow {
   flex: 1;
 }
 
+.num.neg, .neg-text { color: var(--danger) !important; font-weight: 700; }
+.num.pos, .pos-text { color: var(--success) !important; font-weight: 700; }
+
 .pct-summary-bar {
   display: flex;
   align-items: center;

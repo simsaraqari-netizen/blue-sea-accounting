@@ -723,11 +723,11 @@
         <div class="kpi-card">
           <span class="kpi-label">المتبقي لأبواسلام</span>
           <span class="kpi-value ${pBClass}">${Engine.formatMoney(a.partnerB.remaining)}</span>
-          <div class="kpi-meta"><span>مسحوبات ابواسلام: ${Engine.formatMoney(a.partnerB.withdrawals)}</span></div>
+          <div class="kpi-meta"><span>مسحوبات ابواسلام: <strong class="${a.partnerB.withdrawals > 0 ? 'neg-text' : ''}">${Engine.formatMoney(a.partnerB.withdrawals)}</strong></span></div>
         </div>
         <div class="kpi-card">
           <span class="kpi-label">باقي السلف القائمة</span>
-          <span class="kpi-value">${Engine.formatMoney(a.totalLoansRemaining)}</span>
+          <span class="kpi-value ${a.totalLoansRemaining > 0 ? 'neg' : ''}">${Engine.formatMoney(a.totalLoansRemaining)}</span>
           <div class="kpi-meta"><span>عدد الحركات: ${state.transactions.length}</span></div>
         </div>
       `;
@@ -912,12 +912,14 @@
     const metaParts = [
       `<span>${esc(partnerDisplayName(tx.partner))} (${pctLabel})</span>`
     ];
+    const shareCls = isOut ? ' class="neg-text"' : '';
     if (state.permissions.canViewPartnerA) {
-      metaParts.push(`<span>ابوادم: ${Engine.formatMoney(tx.shareA)}</span>`);
-      metaParts.push(`<span>ابواسلام: ${Engine.formatMoney(tx.shareB)}</span>`);
+      metaParts.push(`<span>ابوادم: <span${shareCls}>${Engine.formatMoney(tx.shareA)}</span></span>`);
+      metaParts.push(`<span>ابواسلام: <span${shareCls}>${Engine.formatMoney(tx.shareB)}</span></span>`);
     }
     if (state.permissions.canViewReports) {
-      metaParts.push(`<span>المتبقي لأبواسلام: <strong>${Engine.formatMoney(tx.balanceB)}</strong></span>`);
+      const balCls = tx.balanceB < 0 ? ' class="neg-text"' : '';
+      metaParts.push(`<span>المتبقي لأبواسلام: <strong${balCls}>${Engine.formatMoney(tx.balanceB)}</strong></span>`);
     }
     if (tx.isCustomPct) metaParts.push(`<span class="badge badge-warn">نسبة مخصصة</span>`);
     if (tx.hasDrCrMismatch) metaParts.push(`<span class="badge badge-warn">تعارض دائن/مدين</span>`);
@@ -1090,10 +1092,10 @@
                 <strong>${esc(e.name)}</strong>
                 ${metaLine ? `<div style="font-size:0.72rem;color:var(--text-muted);">${esc(metaLine)}</div>` : ''}
               </td>
-              <td class="num">${Engine.formatMoney(e.commissionsCollected)}</td>
-              <td class="num">${Engine.formatMoney(e.commissionsPaid)}</td>
-              <td class="num">${Engine.formatMoney(e.expensesRecorded)}</td>
-              <td class="num"><strong>${Engine.formatMoney(e.netContribution)}</strong></td>
+              <td class="num ${e.commissionsCollected > 0 ? 'pos' : ''}">${Engine.formatMoney(e.commissionsCollected)}</td>
+              <td class="num ${e.commissionsPaid > 0 ? 'neg' : ''}">${Engine.formatMoney(e.commissionsPaid)}</td>
+              <td class="num ${e.expensesRecorded > 0 ? 'neg' : ''}">${Engine.formatMoney(e.expensesRecorded)}</td>
+              <td class="num ${e.netContribution < 0 ? 'neg' : (e.netContribution > 0 ? 'pos' : '')}"><strong>${Engine.formatMoney(e.netContribution)}</strong></td>
               <td>
                 <div style="display:flex;gap:4px;flex-wrap:wrap;">
                   <button type="button" class="btn-sm" data-edit-emp="${esc(e.name)}">تعديل</button>
@@ -1108,10 +1110,10 @@
         <tfoot>
           <tr>
             <td>الإجمالي (${emps.length})</td>
-            <td class="num">${Engine.formatMoney(sum((e) => e.commissionsCollected))}</td>
-            <td class="num">${Engine.formatMoney(sum((e) => e.commissionsPaid))}</td>
-            <td class="num">${Engine.formatMoney(sum((e) => e.expensesRecorded))}</td>
-            <td class="num">${Engine.formatMoney(sum((e) => e.netContribution))}</td>
+            <td class="num pos">${Engine.formatMoney(sum((e) => e.commissionsCollected))}</td>
+            <td class="num ${sum((e) => e.commissionsPaid) > 0 ? 'neg' : ''}">${Engine.formatMoney(sum((e) => e.commissionsPaid))}</td>
+            <td class="num ${sum((e) => e.expensesRecorded) > 0 ? 'neg' : ''}">${Engine.formatMoney(sum((e) => e.expensesRecorded))}</td>
+            <td class="num ${sum((e) => e.netContribution) < 0 ? 'neg' : 'pos'}">${Engine.formatMoney(sum((e) => e.netContribution))}</td>
             <td></td>
           </tr>
         </tfoot>
@@ -1136,19 +1138,19 @@
           ${emps.map((e) => `
             <tr>
               <td><strong>${esc(e.name)}</strong></td>
-              <td class="num">${Engine.formatMoney(e.loansTaken)}</td>
-              <td class="num">${Engine.formatMoney(e.loansRepaid)}</td>
-              <td class="num"><strong>${Engine.formatMoney(e.loansRemaining)}</strong></td>
-              <td><span class="badge ${e.loansRemaining > 0 ? 'badge-warn' : 'badge-neutral'}">${esc(e.loanStatus)}</span></td>
+              <td class="num ${e.loansTaken > 0 ? 'neg' : ''}">${Engine.formatMoney(e.loansTaken)}</td>
+              <td class="num ${e.loansRepaid > 0 ? 'pos' : ''}">${Engine.formatMoney(e.loansRepaid)}</td>
+              <td class="num ${e.loansRemaining > 0 ? 'neg' : ''}"><strong>${Engine.formatMoney(e.loansRemaining)}</strong></td>
+              <td><span class="badge ${e.loansRemaining > 0 ? 'badge-outflow' : 'badge-neutral'}">${esc(e.loanStatus)}</span></td>
             </tr>
           `).join('')}
         </tbody>
         <tfoot>
           <tr>
             <td>الإجمالي</td>
-            <td class="num">${Engine.formatMoney(sum((e) => e.loansTaken))}</td>
-            <td class="num">${Engine.formatMoney(sum((e) => e.loansRepaid))}</td>
-            <td class="num">${Engine.formatMoney(sum((e) => e.loansRemaining))}</td>
+            <td class="num ${sum((e) => e.loansTaken) > 0 ? 'neg' : ''}">${Engine.formatMoney(sum((e) => e.loansTaken))}</td>
+            <td class="num ${sum((e) => e.loansRepaid) > 0 ? 'pos' : ''}">${Engine.formatMoney(sum((e) => e.loansRepaid))}</td>
+            <td class="num ${sum((e) => e.loansRemaining) > 0 ? 'neg' : ''}">${Engine.formatMoney(sum((e) => e.loansRemaining))}</td>
             <td>${sum((e) => e.loansRemaining) > 0 ? 'متبقي سلف قائمة' : 'تم سداد كافة السلف'}</td>
           </tr>
         </tfoot>
@@ -1362,9 +1364,16 @@
     }
 
     const drCr = Engine.getDrCr(type);
-    $('#prev-drcr').textContent = drCr === 'مدين' ? 'مدين (+ وارد)' : (drCr === 'دائن' ? 'دائن (- منصرف)' : 'تحت التسوية');
-    $('#prev-share-a').textContent = Engine.formatMoney(amount * pctA);
-    $('#prev-share-b').textContent = Engine.formatMoney(amount * (1 - pctA));
+    const drCrEl = $('#prev-drcr');
+    const shareAEl = $('#prev-share-a');
+    const shareBEl = $('#prev-share-b');
+    drCrEl.textContent = drCr === 'مدين' ? 'مدين (+ وارد)' : (drCr === 'دائن' ? 'دائن (- منصرف)' : 'تحت التسوية');
+    shareAEl.textContent = Engine.formatMoney(amount * pctA);
+    shareBEl.textContent = Engine.formatMoney(amount * (1 - pctA));
+    const prevColor = drCr === 'دائن' ? 'var(--danger)' : (drCr === 'مدين' ? 'var(--success)' : '');
+    drCrEl.style.color = prevColor;
+    shareAEl.style.color = prevColor;
+    shareBEl.style.color = prevColor;
 
     // تحديث خيار مصدر الدفع / وجهة التحصيل (يظهر عند الإضافة والتعديل للعمولات/الإيرادات/المصاريف)
     const sourceGroup = $('#tx-source-group');
