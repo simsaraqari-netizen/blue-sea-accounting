@@ -1653,6 +1653,11 @@ select.type-outflow {
   background: var(--mirror-bg);
   border-inline-start: none;
 }
+.tx-linked-group > .tx-item.tx-card-mirror .tx-row-title {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
 
 .num.neg, .neg-text { color: var(--danger) !important; font-weight: 700; }
 .num.pos, .pos-text { color: var(--success) !important; font-weight: 700; }
