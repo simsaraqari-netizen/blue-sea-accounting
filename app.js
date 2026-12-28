@@ -75,7 +75,7 @@
       } else {
         const driveId = extractDriveFileId(item.url);
         const thumb = driveId
-          ? `https://drive.google.com/thumbnail?id=${encodeURIComponent(driveId)}&sz=w240`
+          ? `https://lh3.googleusercontent.com/d/${encodeURIComponent(driveId)}=w240`
           : (item.url.startsWith('data:image/') ? item.url : '');
         inner = thumb
           ? `<img src="${esc(thumb)}" alt="مرفق" onerror="this.style.display='none';this.nextElementSibling.style.display='block';"><div class="media-tile-pdf" style="display:none;">ملف</div>`
@@ -478,12 +478,6 @@
     const empNavLabel = $('#nav-employees-label');
     if (empNavLabel) empNavLabel.textContent = isAnyAdmin ? 'الموظفين والسلف' : 'متابعة السلف';
 
-    const drawerCashbox = $('#drawer-cashbox-box');
-    if (drawerCashbox) {
-      drawerCashbox.hidden = !state.permissions.canViewCashbox;
-      if (!state.permissions.canViewCashbox) drawerCashbox.open = false;
-    }
-
     const superOpt = document.querySelector('#user-role option[value="super_admin"]');
     if (superOpt) superOpt.hidden = !state.permissions.canViewCashbox;
 
@@ -749,7 +743,7 @@
     const isDataImg = firstUrl.startsWith('data:image/');
     const isDataPdf = firstUrl.startsWith('data:application/pdf');
     const thumbSrc = driveId
-      ? `https://drive.google.com/thumbnail?id=${encodeURIComponent(driveId)}&sz=w240`
+      ? `https://lh3.googleusercontent.com/d/${encodeURIComponent(driveId)}=w240`
       : (isDataImg ? firstUrl : '');
 
     return `
@@ -765,25 +759,25 @@
   function renderSinglePreviewInto(container, url) {
     const driveId = extractDriveFileId(url);
     if (driveId) {
-      const imgUrl = `https://drive.google.com/thumbnail?id=${encodeURIComponent(driveId)}&sz=w1600`;
+      const thumbUrl = `https://lh3.googleusercontent.com/d/${encodeURIComponent(driveId)}=w240`;
+      const imgUrl = `https://lh3.googleusercontent.com/d/${encodeURIComponent(driveId)}=w1200`;
       const iframeUrl = `https://drive.google.com/file/d/${encodeURIComponent(driveId)}/preview`;
       container.innerHTML = `
-        <div id="preview-loader" style="text-align:center;padding:24px;font-size:0.84rem;color:var(--text-muted);">جارٍ تحميل المرفق...</div>
-        <img id="preview-fast-img" class="preview-img" src="${esc(imgUrl)}" alt="معاينة المرفق" style="display:none;">
+        <img id="preview-fast-img" class="preview-img" src="${esc(thumbUrl)}" alt="معاينة المرفق">
         <div style="text-align:center;margin-top:10px;">
           <button type="button" class="btn-sm" id="btn-switch-pdf-viewer">عرض بملف PDF / عارض Google الكامل</button>
         </div>
       `;
       const img = container.querySelector('#preview-fast-img');
-      const loader = container.querySelector('#preview-loader');
       const switchBtn = container.querySelector('#btn-switch-pdf-viewer');
       const loadIframe = () => {
         container.innerHTML = `<iframe class="preview-frame" src="${esc(iframeUrl)}" allow="autoplay"></iframe>`;
       };
-      img.addEventListener('load', () => {
-        if (loader) loader.remove();
-        img.style.display = 'block';
-      });
+      // ترقية سلسة للصورة عالية الدقة بعد العرض الفوري للمصغرة
+      const hiImg = new Image();
+      hiImg.onload = () => { if (img && img.isConnected) img.src = imgUrl; };
+      hiImg.onerror = () => { if (img && !img.naturalWidth) loadIframe(); };
+      hiImg.src = imgUrl;
       img.addEventListener('error', loadIframe);
       if (switchBtn) switchBtn.addEventListener('click', loadIframe);
     } else if (url.startsWith('data:image/')) {
@@ -821,7 +815,7 @@
       const thumbsEl = $('#preview-gallery-thumbs');
       thumbsEl.innerHTML = urls.map((u, idx) => {
         const dId = extractDriveFileId(u);
-        const tSrc = dId ? `https://drive.google.com/thumbnail?id=${encodeURIComponent(dId)}&sz=w160` : (u.startsWith('data:image/') ? u : '');
+        const tSrc = dId ? `https://lh3.googleusercontent.com/d/${encodeURIComponent(dId)}=w160` : (u.startsWith('data:image/') ? u : '');
         return `<button type="button" class="preview-gallery-thumb ${idx === 0 ? 'active' : ''}" data-gallery-idx="${idx}">${tSrc ? `<img src="${esc(tSrc)}" alt="">` : `${idx + 1}`}</button>`;
       }).join('');
       thumbsEl.addEventListener('click', (e) => {
@@ -901,6 +895,28 @@
     `;
   }
 
+  let chartJsPromise = null;
+  function ensureChartJsLoaded() {
+    if (typeof window.Chart !== 'undefined') return Promise.resolve();
+    if (chartJsPromise) return chartJsPromise;
+    chartJsPromise = new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = 'https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js';
+      s.onload = () => {
+        const isDark = document.documentElement.dataset.theme === 'dark';
+        if (window.Chart) {
+          window.Chart.defaults.font.family = "'Cairo', sans-serif";
+          window.Chart.defaults.color = isDark ? '#CBD5E1' : '#334155';
+          window.Chart.defaults.borderColor = isDark ? '#1F2937' : '#E2E8F0';
+        }
+        resolve();
+      };
+      s.onerror = reject;
+      document.head.appendChild(s);
+    });
+    return chartJsPromise;
+  }
+
   /* ===================== 3. التقارير والرسوم البيانية ===================== */
   function renderReports() {
     const a = state.analytics;
@@ -918,7 +934,13 @@
     `;
     }
 
-    if (typeof window.Chart === 'undefined') return;
+    if (state.activeView !== 'reports') return;
+    if (typeof window.Chart === 'undefined') {
+      ensureChartJsLoaded().then(() => {
+        if (state.activeView === 'reports') renderReports();
+      }).catch(() => {});
+      return;
+    }
     const activeEmps = a.employees.filter((e) => e.commissionsCollected > 0 || e.totalOut > 0);
     const loanEmps = a.employees.filter((e) => e.loansTaken > 0);
 
@@ -1427,8 +1449,6 @@
     $('#app-sidebar').classList.remove('open');
     $('#drawer-backdrop').hidden = true;
     $('#btn-open-drawer').setAttribute('aria-expanded', 'false');
-    const drawerCashbox = $('#drawer-cashbox-box');
-    if (drawerCashbox) drawerCashbox.open = false;
   }
 
   function switchView(viewName, opts = {}) {
@@ -1939,59 +1959,122 @@
         const isInflowSrc = ['عمولات', 'إيرادات', 'تسديد سلفة'].includes(type);
         const hasPartnerSource = fundingSource !== 'cashbox' && (isOutflowSrc || isInflowSrc);
 
-        let serverRes = null;
-        if (rowNumber) {
-          serverRes = await apiCall('updateTransaction', { rowNumber: Number(rowNumber), data });
-          if (hasPartnerSource) {
-            const isPartnerA = fundingSource === 'partner_a';
-            const whoName = isPartnerA ? 'ابوادم' : 'ابواسلام';
-            const pCode = isPartnerA ? 'أ' : 'ب';
-            const pPct = isPartnerA ? 1 : 0;
-            serverRes = await apiCall('addTransaction', {
-              data: {
-                amount,
-                description: isOutflowSrc ? `سداد من حساب ${whoName} — ${description}` : `تحصيل إلى حساب ${whoName} — ${description}`,
-                type: isOutflowSrc ? 'إيداع شركاء' : 'مسحوبات',
-                employee: '',
-                date,
-                partner: pCode,
-                customPartnerAPct: pPct
-              }
-            });
+        const isPartnerA = fundingSource === 'partner_a';
+        const whoName = isPartnerA ? 'ابوادم' : 'ابواسلام';
+        const pCode = isPartnerA ? 'أ' : 'ب';
+        const pPct = isPartnerA ? 1 : 0;
+        const mirrorData = hasPartnerSource ? {
+          amount,
+          description: isOutflowSrc ? `سداد من حساب ${whoName} — ${description}` : `تحصيل إلى حساب ${whoName} — ${description}`,
+          type: isOutflowSrc ? 'إيداع شركاء' : 'مسحوبات',
+          employee: '',
+          date,
+          partner: pCode,
+          customPartnerAPct: pPct
+        } : null;
+
+        // تحديث فوري للواجهة (Optimistic UI) عند عدم وجود مرفقات جديدة قيد الرفع
+        const useOptimistic = newMedia.length === 0;
+        const prevRaw = useOptimistic ? state.rawTransactions.slice() : null;
+        const syncBtn = $('#btn-sync');
+
+        if (useOptimistic) {
+          const effPct = customPartnerAPct !== '' ? Number(customPartnerAPct) : Engine.getDefaultPartnerAPct(partner);
+          const ownerPh = normalizeDigits(state.phone);
+          const nextMaxRow = state.rawTransactions.reduce((m, t) => Math.max(m, Number(t.rowNumber) || 0), 3) + 1;
+          const makeLocalTx = (d, rNum) => ({
+            rowNumber: rNum,
+            date: d.date,
+            description: d.description,
+            employee: d.employee || '',
+            partner: d.partner,
+            partnerAPct: d.customPartnerAPct !== '' && d.customPartnerAPct !== undefined ? Number(d.customPartnerAPct) : Engine.getDefaultPartnerAPct(d.partner),
+            isCustomPct: true,
+            amount: Number(d.amount),
+            type: d.type,
+            attachmentUrl: (d.keptAttachmentUrls || []).join('\n'),
+            createdBy: ownerPh
+          });
+
+          if (rowNumber) {
+            state.rawTransactions = state.rawTransactions.map((t) =>
+              t.rowNumber === Number(rowNumber) ? { ...t, ...makeLocalTx({ ...data, customPartnerAPct: effPct }, Number(rowNumber)), createdBy: t.createdBy || ownerPh } : t
+            );
+            if (mirrorData) state.rawTransactions.push(makeLocalTx(mirrorData, nextMaxRow));
+          } else if (mirrorData) {
+            const pair = isOutflowSrc ? [mirrorData, { ...data, customPartnerAPct: effPct }] : [{ ...data, customPartnerAPct: effPct }, mirrorData];
+            state.rawTransactions.push(makeLocalTx(pair[0], nextMaxRow));
+            state.rawTransactions.push(makeLocalTx(pair[1], nextMaxRow + 1));
+          } else {
+            state.rawTransactions.push(makeLocalTx({ ...data, customPartnerAPct: effPct }, nextMaxRow));
           }
-        } else if (hasPartnerSource) {
-          const isPartnerA = fundingSource === 'partner_a';
-          const whoName = isPartnerA ? 'ابوادم' : 'ابواسلام';
-          const pCode = isPartnerA ? 'أ' : 'ب';
-          const pPct = isPartnerA ? 1 : 0;
-          const mirrorData = {
-            amount,
-            description: isOutflowSrc ? `سداد من حساب ${whoName} — ${description}` : `تحصيل إلى حساب ${whoName} — ${description}`,
-            type: isOutflowSrc ? 'إيداع شركاء' : 'مسحوبات',
-            employee: '',
-            date,
-            partner: pCode,
-            customPartnerAPct: pPct
-          };
-          const items = isOutflowSrc ? [mirrorData, data] : [data, mirrorData];
-          if (isLiveMode()) {
-            try {
-              serverRes = await apiCall('addTransactions', { items });
-            } catch (batchErr) {
-              if (String(batchErr && batchErr.message).includes('أمر غير معروف')) {
-                await apiCall('addTransaction', { data: items[0] });
-                serverRes = await apiCall('addTransaction', { data: items[1] });
-              } else {
-                throw batchErr;
+          state.transactions = Engine.enrichTransactions(state.rawTransactions, state.openingBalance);
+          state.analytics = Engine.computeAnalytics(state.transactions, state.employees);
+          renderAllViews();
+          switchView(state.previousView || 'dashboard');
+          btn.disabled = false;
+          btn.textContent = 'حفظ ومزامنة مع الشيت';
+          if (syncBtn) syncBtn.classList.add('spinning');
+          showToast(rowNumber ? 'تم التعديل، جارٍ المزامنة مع الشيت...' : 'تم الحفظ، جارٍ المزامنة مع الشيت...', 'success');
+        }
+
+        const runServerSync = async () => {
+          let serverRes = null;
+          if (rowNumber) {
+            serverRes = await apiCall('updateTransaction', { rowNumber: Number(rowNumber), data });
+            if (mirrorData) {
+              serverRes = await apiCall('addTransaction', { data: mirrorData });
+            }
+          } else if (mirrorData) {
+            const items = isOutflowSrc ? [mirrorData, data] : [data, mirrorData];
+            if (isLiveMode()) {
+              try {
+                serverRes = await apiCall('addTransactions', { items });
+              } catch (batchErr) {
+                if (String(batchErr && batchErr.message).includes('أمر غير معروف')) {
+                  await apiCall('addTransaction', { data: items[0] });
+                  serverRes = await apiCall('addTransaction', { data: items[1] });
+                } else {
+                  throw batchErr;
+                }
               }
+            } else {
+              await apiCall('addTransaction', { data: items[0] });
+              serverRes = await apiCall('addTransaction', { data: items[1] });
             }
           } else {
-            await apiCall('addTransaction', { data: items[0] });
-            serverRes = await apiCall('addTransaction', { data: items[1] });
+            serverRes = await apiCall('addTransaction', { data });
           }
-        } else {
-          serverRes = await apiCall('addTransaction', { data });
+          return serverRes;
+        };
+
+        if (useOptimistic) {
+          runServerSync()
+            .then((serverRes) => applyServerStateOrSync(serverRes))
+            .then(() => {
+              showToast(
+                rowNumber
+                  ? (hasPartnerSource ? 'تم تعديل الحركة وإضافة قيد التسوية في الشيت' : 'تمت مزامنة التعديل في الشيت بنجاح')
+                  : (hasPartnerSource ? 'تم تسجيل الحركة وتسوية الحساب في الشيت' : 'تمت مزامنة الحركة في الشيت بنجاح'),
+                'success'
+              );
+            })
+            .catch((err) => {
+              if (prevRaw) {
+                state.rawTransactions = prevRaw;
+                state.transactions = Engine.enrichTransactions(state.rawTransactions, state.openingBalance);
+                state.analytics = Engine.computeAnalytics(state.transactions, state.employees);
+                renderAllViews();
+              }
+              showToast(err.message || 'تعذر المزامنة مع الشيت — تم التراجع', 'error');
+            })
+            .finally(() => {
+              if (syncBtn) syncBtn.classList.remove('spinning');
+            });
+          return;
         }
+
+        const serverRes = await runServerSync();
         switchView(state.previousView || 'dashboard');
         await applyServerStateOrSync(serverRes);
         showToast(
