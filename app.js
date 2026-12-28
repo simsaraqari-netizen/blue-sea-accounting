@@ -682,19 +682,6 @@
       `;
     }
 
-    // تحديث صندوق القائمة الجانبية المغلق (لمدير النظام فقط)
-    const cashboxContent = $('#drawer-cashbox-content');
-    if (cashboxContent && state.permissions.canViewCashbox) {
-      const cashClass = a.cashbox >= 0 ? 'pos' : 'neg';
-      cashboxContent.innerHTML = `
-        <div class="drawer-cashbox-val ${cashClass}">${Engine.formatMoney(a.cashbox)}</div>
-        <div class="drawer-cashbox-meta">
-          <span>وارد: ${Engine.formatMoney(a.totalInflow)}</span>
-          <span>منصرف: ${Engine.formatMoney(a.totalOutflow)}</span>
-        </div>
-      `;
-    }
-
     // أحدث 6 حركات
     const recent = [...state.transactions].reverse().slice(0, 6);
     $('#recent-tx-list').innerHTML = recent.length
@@ -917,24 +904,19 @@
   /* ===================== 3. التقارير والرسوم البيانية ===================== */
   function renderReports() {
     const a = state.analytics;
-    $('#reports-cashbox-kpis').innerHTML = `
-      <div class="kpi-card">
-        <span class="kpi-label">وارد الصندوق (مدين)</span>
-        <span class="kpi-value pos">${Engine.formatMoney(a.totalInflow)}</span>
-      </div>
-      <div class="kpi-card">
-        <span class="kpi-label">منصرف الصندوق (دائن)</span>
-        <span class="kpi-value neg">${Engine.formatMoney(a.totalOutflow)}</span>
-      </div>
+    const summaryEl = $('#reports-summary-kpis');
+    if (summaryEl) {
+      summaryEl.innerHTML = `
       <div class="kpi-card">
         <span class="kpi-label">إجمالي العمولات والإيرادات</span>
-        <span class="kpi-value">${Engine.formatMoney(a.totalPartners.collections)}</span>
+        <span class="kpi-value pos">${Engine.formatMoney(a.totalPartners.collections)}</span>
       </div>
       <div class="kpi-card">
         <span class="kpi-label">إجمالي المصاريف والعمولات</span>
-        <span class="kpi-value">${Engine.formatMoney(a.totalPartners.expenses)}</span>
+        <span class="kpi-value neg">${Engine.formatMoney(a.totalPartners.expenses)}</span>
       </div>
     `;
+    }
 
     if (typeof window.Chart === 'undefined') return;
     const activeEmps = a.employees.filter((e) => e.commissionsCollected > 0 || e.totalOut > 0);
