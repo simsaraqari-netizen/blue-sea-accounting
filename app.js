@@ -1318,6 +1318,11 @@
     const inflowSourceTypes = ['عمولات', 'إيرادات', 'تسديد سلفة'];
     const isOutflowSrc = outflowSourceTypes.includes(type);
     const isInflowSrc = inflowSourceTypes.includes(type);
+    // إخفاء خيار "كلاهما (25% / 75%)" في المصاريف ليكون الأساس 100% مع زر تغيير النسبة
+    const bothPill = $('#partner-both-pill');
+    if (bothPill) {
+      bothPill.hidden = !isInflowSrc;
+    }
     if (sourceGroup) {
       const showSrc = isOutflowSrc || isInflowSrc;
       sourceGroup.hidden = !showSrc;
@@ -1364,11 +1369,10 @@
       if (rBoth) rBoth.checked = true;
       $('#tx-custom-pct').value = '25';
     } else {
-      // في المصاريف الأساس 100% (حسب المستخدم المسجّل حالياً مع إمكانية التبديل بضغطة)
-      const isB = state.role === 'partner_b';
-      const rTarget = $(isB ? '#partner-b' : '#partner-a');
-      if (rTarget) rTarget.checked = true;
-      $('#tx-custom-pct').value = isB ? '0' : '100';
+      // في المصاريف الأساس تحميلها بالكامل 100% على ابواسلام مع خيار تحميلها على ابوادم
+      const rB = $('#partner-b');
+      if (rB) rB.checked = true;
+      $('#tx-custom-pct').value = '0';
     }
   }
 
